@@ -1,0 +1,95 @@
+"use client";
+
+import { useApp } from "@/lib/store";
+import { cityForTz } from "@/lib/catalog";
+import { addDays, dayKey, formatDayMonth, formatDayShort, offsetLabel, pluralRu } from "@/lib/time";
+import { Avatar, Counter, Guard, Tabs, TzButton } from "@/components/ui";
+import { CompactRow, Skeleton } from "@/components/event-rows";
+import type { SportEvent } from "@/lib/types";
+
+type Block = { kind: "day"; key: string; events: SportEvent[] } | { kind: "empty"; from: string; to: string };
+
+function Week() {
+  const { profile, myEvents, eventsLoading, now } = useApp();
+  const today = dayKey(now, profile.tz);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const byDay = new Map(days.map((d) => [d, [] as SportEvent[]]));
+  for (const e of myEvents) byDay.get(dayKey(new Date(e.startsAt), profile.tz))?.push(e);
+
+  // Схлопываем подряд идущие пустые дни: «ПН 16 – ВТ 17 · НЕТ СОБЫТИЙ»
+  const blocks: Block[] = [];
+  for (const d of days) {
+    const evs = byDay.get(d)!;
+    const last = blocks[blocks.length - 1];
+    if (evs.length) blocks.push({ kind: "day", key: d, events: evs });
+    else if (last?.kind === "empty") last.to = d;
+    else blocks.push({ kind: "empty", from: d, to: d });
+  }
+
+  const total = [...byDay.values()].reduce((n, l) => n + l.length, 0);
+  const [, m1, d1] = days[0].split("-");
+  const [, m2, d2] = days[6].split("-");
+  const range = `${+d1}–${+d2}.${m2}`;
+  const rangeLong = m1 === m2 ? `${+d1}–${formatDayMonth(days[6])}` : `${formatDayMonth(days[0])} – ${formatDayMonth(days[6])}`;
+
+  return (
+    <main className="screen">
+      <div className="topbar">
+        <Counter
+          main={`${total} ${pluralRu(total, "СОБЫТИЕ", "СОБЫТИЯ", "СОБЫТИЙ")}`}
+          rest={range}
+          states={days.map((d) => byDay.get(d)!.length > 0)}
+        />
+        <div className="topbar-actions">
+          <TzButton />
+          <Avatar />
+        </div>
+      </div>
+
+      <div className="hero">
+        <h1 className="h1">Неделя</h1>
+        <p className="sub">
+          {rangeLong} · {cityForTz(profile.tz)}, {offsetLabel(profile.tz, now)}
+        </p>
+      </div>
+
+      <Tabs active="week" />
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {eventsLoading ? (
+          <Skeleton n={5} />
+        ) : (
+          blocks.map((b) =>
+            b.kind === "day" ? (
+              <section key={b.key} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <h2 className={`day-h${b.key === today ? " today" : ""}`}>
+                  {formatDayShort(b.key)}
+                  {b.key === today ? " · СЕГОДНЯ" : b.key === days[1] ? " · ЗАВТРА" : ""}
+                </h2>
+                {b.events.map((e) => (
+                  <CompactRow key={e.id} e={e} />
+                ))}
+              </section>
+            ) : (
+              <p key={b.from} className="day-empty">
+                <span>
+                  {formatDayShort(b.from)}
+                  {b.to !== b.from && ` – ${formatDayShort(b.to)}`}
+                </span>
+                <span>НЕТ СОБЫТИЙ</span>
+              </p>
+            ),
+          )
+        )}
+      </div>
+    </main>
+  );
+}
+
+export default function Page() {
+  return (
+    <Guard>
+      <Week />
+    </Guard>
+  );
+}

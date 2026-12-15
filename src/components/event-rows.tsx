@@ -1,0 +1,66 @@
+"use client";
+
+import Link from "next/link";
+import { useApp } from "@/lib/store";
+import { eventStatus, eventSubtitle, sportTag } from "@/lib/events";
+import { formatTime } from "@/lib/time";
+import type { ReminderLead, SportEvent } from "@/lib/types";
+import { Logos } from "./ui";
+import { SportIcon } from "./icons";
+
+export function useReminder(e: SportEvent): ReminderLead | null {
+  const { profile } = useApp();
+  if (e.id in profile.eventReminders) return profile.eventReminders[e.id];
+  return profile.reminders.enabled ? profile.reminders.lead : null;
+}
+
+/** Строка списка «Ещё сегодня / Ещё завтра» */
+export function EventRow({ e }: { e: SportEvent }) {
+  const { profile, now } = useApp();
+  const status = eventStatus(e, now);
+  const finished = status === "finished";
+  const sub = finished ? `${e.sport === "f1" ? "Формула 1" : e.tournament} · завершено` : eventSubtitle(e);
+  return (
+    <Link href={`/event/${e.id}`} className={`row${finished ? " finished" : ""}`}>
+      <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
+      {e.participants.length > 0 && <Logos items={e.participants} />}
+      <div className="row-main">
+        <span className="row-title">{e.title}</span>
+        <span className="row-sub">{e.sport === "f1" && !finished ? `Формула 1 · ${e.tournament}` : sub}</span>
+      </div>
+      {status === "live" && <span className="dot" aria-label="идёт" />}
+      <span className={`tag${finished ? " dim" : ""}`}>{sportTag(e)}</span>
+    </Link>
+  );
+}
+
+/** Компактная строка недели */
+export function CompactRow({ e }: { e: SportEvent }) {
+  const { profile, now } = useApp();
+  const status = eventStatus(e, now);
+  return (
+    <Link href={`/event/${e.id}`} className={`crow${status === "finished" ? " finished" : ""}`}>
+      <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
+      <span className="icon-slot">
+        {e.participants.length ? (
+          <Logos items={e.participants} size={24} />
+        ) : (
+          <span className="sport-badge"><SportIcon sport={e.sport} size={16} /></span>
+        )}
+      </span>
+      <span className="title">{e.sport === "f1" ? `${e.title} · ${e.shortName ?? e.tournament}` : e.title}</span>
+      {status === "live" && <span className="dot" aria-label="идёт" />}
+      <span className="mini-tag">{sportTag(e)}</span>
+    </Link>
+  );
+}
+
+export function Skeleton({ n = 3 }: { n?: number }) {
+  return (
+    <>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="skeleton" />
+      ))}
+    </>
+  );
+}
