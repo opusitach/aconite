@@ -1,5 +1,6 @@
 "use client";
 
+import { isF1Pick } from "@/lib/f1-grid";
 import { useParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { cityForTz, REMINDER_LEADS } from "@/lib/catalog";
@@ -17,6 +18,8 @@ function EventView({ e }: { e: SportEvent }) {
   const start = new Date(e.startsAt);
   const status = eventStatus(e, now);
   const sportName = m.sports[e.sport].name;
+  // Выбранные пилоты и команды F1 — сессия общая для всех, поэтому показываем их отдельной строкой
+  const f1Mine = profile.teams.filter(isF1Pick).map((id) => profile.teamCache[id]?.name).filter(Boolean);
   const countdown =
     status === "scheduled" ? m.event.in(formatDuration(start.getTime() - now.getTime(), lang)) : status === "live" ? m.event.onAir : m.event.finished;
 
@@ -86,6 +89,9 @@ function EventView({ e }: { e: SportEvent }) {
         )}
         {e.participants.length > 0 && (
           <div className="kv"><span>{m.event.participants}</span><span>{e.participants.map((p) => p.name).join(", ")}</span></div>
+        )}
+        {e.sport === "f1" && f1Mine.length > 0 && (
+          <div className="kv"><span>{m.event.yourF1}</span><span>{f1Mine.join(", ")}</span></div>
         )}
         <div className="kv"><span>{m.event.source}</span><span>{e.source}</span></div>
       </div>

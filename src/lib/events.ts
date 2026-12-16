@@ -1,4 +1,5 @@
 import { sportById } from "./catalog";
+import { hasF1Picks } from "./f1-grid";
 import { messages, type Lang } from "./i18n";
 import type { EventStatus, Profile, SportEvent } from "./types";
 
@@ -20,7 +21,8 @@ export function eventStatus(e: SportEvent, now = new Date()): EventStatus {
  *  либо участвует хотя бы одна выбранная команда. Если в дисциплине команды не выбраны — показываем всё. */
 export function matchesProfile(e: SportEvent, profile: Profile, teamSportIds: Set<string>): boolean {
   if (!profile.sports.includes(e.sport)) return false;
-  if (sportById(e.sport).wholeSeason) return profile.f1All;
+  // Сессии F1 общие для всех: выбран пилот или команда — показываем весь уик-энд
+  if (sportById(e.sport).wholeSeason) return profile.f1All || hasF1Picks(profile);
   if (!teamSportIds.has(e.sport)) return true;
   return e.participants.some((p) => profile.teams.includes(p.id));
 }

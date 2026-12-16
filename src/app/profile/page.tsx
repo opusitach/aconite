@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { REMINDER_LEADS, SPORTS } from "@/lib/catalog";
 import { LANGS } from "@/lib/i18n";
+import { isF1Pick } from "@/lib/f1-grid";
 import { offsetLabel } from "@/lib/time";
 import { Avatar, BackButton, Guard, Logo, Switch } from "@/components/ui";
 import { IconChevron, IconEdit, IconGlobe, IconPlus } from "@/components/icons";
@@ -13,6 +14,9 @@ const DIGEST_TIMES = ["07:00", "08:00", "09:00", "10:00", "12:00", "18:00"];
 function Profile() {
   const { profile, update, reset, now, user, profileStore, m } = useApp();
   const teams = profile.teams.map((id) => profile.teamCache[id]).filter((t) => t && profile.sports.includes(t.sport));
+  // Клубы и киберспорт — основной строкой, пилоты и команды F1 — подписью (или основной, если кроме них ничего)
+  const clubs = teams.filter((t) => !isF1Pick(t!.id));
+  const f1Names = teams.filter((t) => isF1Pick(t!.id)).map((t) => t!.name);
 
   return (
     <main className="screen">
@@ -62,8 +66,9 @@ function Profile() {
               ))}
             </span>
             <span className="main">
-              <b>{teams.length ? teams.map((t) => t!.name).join(", ") : m.profile.noTeams}</b>
+              <b>{clubs.length ? clubs.map((t) => t!.name).join(", ") : f1Names.length ? f1Names.join(", ") : m.profile.noTeams}</b>
               {profile.sports.includes("f1") && profile.f1All && <small>{m.profile.f1All}</small>}
+              {clubs.length > 0 && f1Names.length > 0 && <small>{m.profile.f1Picks(f1Names.join(", "))}</small>}
             </span>
             <span className="muted"><IconChevron /></span>
           </span>

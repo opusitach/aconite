@@ -117,10 +117,13 @@ export function Switch({
   );
 }
 
-export function Logo({ p, size }: { p: { short: string; logo?: string }; size?: number }) {
-  const style = size ? { width: size, height: size, fontSize: size < 28 ? 8 : 10 } : undefined;
+export function Logo({ p, size }: { p: { short: string; logo?: string; photo?: boolean; color?: string; textColor?: string }; size?: number }) {
+  const style = {
+    ...(size ? { width: size, height: size, fontSize: size < 28 ? 8 : 10 } : {}),
+    ...(p.color && (!p.logo || p.photo) ? { background: p.color, color: p.textColor ?? "#fff", borderColor: p.color } : {}),
+  };
   return (
-    <span className={p.logo ? "logo has-img" : "logo"} style={style}>
+    <span className={p.logo ? (p.photo ? "logo has-img photo" : "logo has-img") : "logo"} style={style}>
       {/* eslint-disable-next-line @next/next/no-img-element -- внешние логотипы источников, без оптимизации */}
       {p.logo ? <img src={p.logo} alt="" loading="lazy" referrerPolicy="no-referrer" /> : p.short}
     </span>

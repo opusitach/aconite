@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { SPORTS } from "@/lib/catalog";
+import { f1Drivers, f1Teams } from "@/lib/f1-grid";
 import { haptic } from "@/lib/telegram";
 import type { Team } from "@/lib/types";
 import { StepFooter, StepHeader, WhenReady } from "@/components/onboarding";
@@ -51,6 +52,7 @@ function TeamsStep() {
   // Вкладка лиги (сейчас лиги есть только у футбола). Поиск идёт по всем лигам сразу.
   const leagues = sports.find((s) => s.leagues?.length)?.leagues ?? [];
   const [leagueTab, setLeagueTab] = useState(leagues[0] ?? "");
+  const [f1Tab, setF1Tab] = useState<"drivers" | "teams">("drivers");
   const league = query ? "" : leagueTab;
   const { teams: catalog, loading } = useTeamCatalog(
     sports.filter((s) => !s.wholeSeason).map((s) => s.id),
@@ -79,6 +81,28 @@ function TeamsStep() {
     return [...selected, ...catalog.filter((t) => t.sport === sportId && !ids.has(t.id))];
   };
 
+  const teamRow = (t: Team) => {
+    const on = profile.teams.includes(t.id);
+    return (
+      <div key={t.id} className="list-row">
+        <Logo p={t} size={34} />
+        <span className="main">
+          <b>{t.name}</b>
+          <small>{t.league}</small>
+        </span>
+        <button
+          type="button"
+          className="toggle-team"
+          aria-pressed={on}
+          aria-label={on ? m.onboarding.remove(t.name) : m.onboarding.add(t.name)}
+          onClick={() => toggle(t)}
+        >
+          {on ? <IconCheck /> : <IconPlus />}
+        </button>
+      </div>
+    );
+  };
+
   return (
     <main className="screen">
       <StepHeader step={3} />
@@ -94,20 +118,51 @@ function TeamsStep() {
 
       {sports.map((s) => {
         if (s.wholeSeason) {
-          if (query && !m.sports[s.id].name.toLowerCase().includes(query)) return null;
+          // Пилоты и команды F1 — встроенный состав, ищем по нему прямо здесь
+          const sportHit = !query || m.sports[s.id].name.toLowerCase().includes(query);
+          // Пилоты и команды нужны, только если следишь не за всем чемпионатом
+          const picking = !profile.f1All;
+          const pool = !picking ? [] : query ? [...f1Drivers(lang), ...f1Teams(lang)] : f1Tab === "drivers" ? f1Drivers(lang) : f1Teams(lang);
+          const found = pool.filter(
+            (t) => !query || sportHit || t.name.toLowerCase().includes(query) || t.league.toLowerCase().includes(query) || t.short === query,
+          );
+          if (query && !sportHit && !found.length) return null;
           return (
             <div key={s.id} className="section">
               <span className="label">{m.sports[s.id].name}</span>
-              <div className="list">
-                <div className="list-row">
-                  <span className="sport-badge" style={{ width: 34, height: 34 }}><SportIcon sport={s.id} size={18} /></span>
-                  <span className="main">
-                    <b>{m.onboarding.wholeSeason}</b>
-                    <small>{m.onboarding.wholeSeasonSub}</small>
-                  </span>
-                  <Switch label={m.onboarding.wholeSeasonF1} checked={profile.f1All} onChange={(v) => update({ f1All: v })} />
+              {sportHit && (
+                <div className="list">
+                  <div className="list-row">
+                    <span className="sport-badge" style={{ width: 34, height: 34 }}><SportIcon sport={s.id} size={18} /></span>
+                    <span className="main">
+                      <b>{m.onboarding.wholeSeason}</b>
+                      <small>{m.onboarding.wholeSeasonSub}</small>
+                    </span>
+                    <Switch label={m.onboarding.wholeSeasonF1} checked={profile.f1All} onChange={(v) => update({ f1All: v })} />
+                  </div>
                 </div>
-              </div>
+              )}
+              {picking && !query && (
+                <>
+                  <p className="note">{m.onboarding.f1PickHint}</p>
+                  <div className="chips league-tabs" role="tablist" aria-label={m.onboarding.f1Tabs}>
+                    {(["drivers", "teams"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        role="tab"
+                        className="chip"
+                        aria-pressed={f1Tab === tab}
+                        aria-selected={f1Tab === tab}
+                        onClick={() => setF1Tab(tab)}
+                      >
+                        {tab === "drivers" ? m.onboarding.f1Drivers : m.onboarding.f1Teams}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {found.length > 0 && <div className="list">{found.map(teamRow)}</div>}
             </div>
           );
         }
@@ -142,29 +197,7 @@ function TeamsStep() {
           <div key={s.id} className="section">
             <span className="label">{m.sports[s.id].name}</span>
             {tabs}
-            <div className="list">
-              {teams.map((t) => {
-                const on = profile.teams.includes(t.id);
-                return (
-                  <div key={t.id} className="list-row">
-                    <Logo p={t} size={34} />
-                    <span className="main">
-                      <b>{t.name}</b>
-                      <small>{t.league}</small>
-                    </span>
-                    <button
-                      type="button"
-                      className="toggle-team"
-                      aria-pressed={on}
-                      aria-label={on ? m.onboarding.remove(t.name) : m.onboarding.add(t.name)}
-                      onClick={() => toggle(t)}
-                    >
-                      {on ? <IconCheck /> : <IconPlus />}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+            <div className="list">{teams.map(teamRow)}</div>
           </div>
         );
       })}

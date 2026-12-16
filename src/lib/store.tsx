@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Profile, SportEvent, Team } from "./types";
+import { f1PickById, isF1Pick } from "./f1-grid";
 import { detectTimezone } from "./time";
 import { getWebApp, type TelegramUser } from "./telegram";
 import { matchesProfile } from "./events";
@@ -210,10 +211,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const key = `${profile.lang}:${ids.sort().join(",")}`;
     if (!ids.length || teamsLangRef.current === key) return;
     teamsLangRef.current = key;
-    fetch(`/api/teams?ids=${ids.map(encodeURIComponent).join(",")}&lang=${profile.lang}`)
-      .then((r) => r.json())
+    // Пилоты и команды F1 — из встроенного состава, остальные — с сервера
+    const local = ids.map((id) => (isF1Pick(id) ? f1PickById(id, profile.lang) : undefined)).filter((t): t is Team => !!t);
+    const remote = ids.filter((id) => !isF1Pick(id));
+    (remote.length
+      ? fetch(`/api/teams?ids=${remote.map(encodeURIComponent).join(",")}&lang=${profile.lang}`).then((r) => r.json())
+      : Promise.resolve({ teams: [] as Team[] })
+    )
       .then((d: { teams: Team[] }) => {
-        if (!d.teams?.length) return;
+        d = { teams: [...(d.teams ?? []), ...local] };
+        if (!d.teams.length) return;
         setProfile((p) => {
           const teamCache = { ...p.teamCache };
           for (const t of d.teams) if (teamCache[t.id]) teamCache[t.id] = { ...teamCache[t.id], ...t };

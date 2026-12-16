@@ -10,6 +10,11 @@ export interface Team {
   league: string;
   /** URL логотипа (из источника), если есть */
   logo?: string;
+  /** logo — фотография: на весь кружок, а не эмблема с отступами */
+  photo?: boolean;
+  /** Цвет кружка и текста в нём (пилоты и команды F1) */
+  color?: string;
+  textColor?: string;
 }
 
 export interface Participant {
