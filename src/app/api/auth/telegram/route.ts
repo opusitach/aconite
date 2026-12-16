@@ -10,7 +10,11 @@ export async function POST(req: NextRequest) {
   if (!token) return NextResponse.json({ ok: true, mock: true });
 
   const res = validateInitData(initData, token);
-  if (!res.ok) return NextResponse.json(res, { status: 401 });
+  if (!res.ok) {
+    console.warn("[auth] Telegram: подпись initData не прошла проверку:", res.reason);
+    return NextResponse.json(res, { status: 401 });
+  }
+  console.log("[auth] Telegram: вход подтверждён, пользователь", res.user?.id);
   // TODO: создать/найти пользователя в сервисе пользователей и выдать сессию.
   return NextResponse.json({ ok: true, user: res.user });
 }

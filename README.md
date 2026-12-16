@@ -23,9 +23,10 @@ npm run dev                  # http://localhost:3000
 
 ## Как открыть в Telegram
 
-1. Создай бота у @BotFather, затем `/newapp` (или Bot Settings → Menu Button) и укажи HTTPS-URL приложения.
-2. Для локальной разработки пробрось порт через туннель (`cloudflared tunnel --url http://localhost:3000` или `ngrok http 3000`) и вставь полученный URL.
-3. Скопируй `.env.example` в `.env.local` и заполни `TELEGRAM_BOT_TOKEN`: тогда `/api/auth/telegram` начнёт проверять подпись `initData`.
+1. Создай бота у @BotFather и впиши его токен в `.env.local` (`TELEGRAM_BOT_TOKEN`). Тогда `/api/auth/telegram` проверяет подпись `initData`.
+2. Один раз установи cloudflared: `winget install -e --id Cloudflare.cloudflared` (потом открой новое окно PowerShell).
+3. Запусти приложение (`npm run dev`), а во втором окне — `npm run tg`. Скрипт поднимет временный HTTPS-туннель Cloudflare к localhost:3000, дождётся, пока его адрес появится в DNS (обычно 1–5 минут; если открыть раньше, будет ERR_NAME_NOT_RESOLVED), и сам поставит боту кнопку меню «Расписание».
+4. В Telegram открой бота и нажми «Расписание». Адрес туннеля меняется при каждом запуске, кнопка обновляется автоматически.
 
 ## Экраны
 
