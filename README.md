@@ -1,13 +1,23 @@
 # Aconite — Telegram Mini App
 
-Персональный спортивный календарь (футбол, F1, CS2…) внутри Telegram. Next.js 16 (App Router) + TypeScript, сейчас на моковых данных. Дизайн — концепт «Pit Wall».
+Персональный спортивный календарь (футбол, F1, CS2…) внутри Telegram. Next.js 16 (App Router) + TypeScript + PostgreSQL. Реальные данные: Формула 1 (Jolpica-F1), футбол — АПЛ, Ла Лига, Бундеслига, Серия А, Лига 1, Лига чемпионов (football-data.org), CS2 и Dota 2 (PandaScore). Баскетбол пока на моке. Дизайн — концепт «Pit Wall».
 
 ## Запуск
 
+Нужны Node.js 22+ и Docker Desktop.
+
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+cp .env.example .env.local   # и заполнить токены
+npm run db:up                # PostgreSQL в Docker (localhost:5432)
+npm run db:migrate           # создать/обновить таблицы
+npm run sync                 # разово забрать события из источников
+npm run dev                  # http://localhost:3000
 ```
+
+`npm run worker` — планировщик: синхронизирует источники каждые `SYNC_INTERVAL_MIN` минут (по умолчанию 6 ч). `npm run db:down` — остановить базу (данные сохраняются в томе Docker).
+
+Без `DATABASE_URL` или при выключенной базе `/api/events` отдаёт мок, приложение продолжает работать.
 
 В обычном браузере приложение работает без Telegram (имя пользователя — заглушка «A»). Сбросить онбординг можно внизу экрана «Профиль».
 
@@ -28,16 +38,24 @@ npm run dev        # http://localhost:3000
 | `/event/[id]` | Карточка события: время у тебя и на месте, напоминание, экспорт в .ics |
 | `/profile` | Часовой пояс, дисциплины, команды, уведомления |
 
-## API (мок)
+## API
 
-- `GET /api/events?tz=Europe/Prague` — события в UTC (`tz` нужен только моку, чтобы привязать дни к «сегодня»)
+- `GET /api/events?tz=Europe/Prague` — события в UTC на окно «−2 дня … +9 дней» из БД; дисциплины без адаптера добираются из мока (`EVENTS_MOCK=off` — отключить). Заголовок `x-events-source`: `db` или `mock`
 - `GET /api/events/:id/ics` — экспорт события в календарь
+- `GET /api/teams?sports=football,cs2&q=spirit&limit=20` — каталог команд (лимит на дисциплину)
 - `POST /api/auth/telegram` — проверка `initData` (HMAC по документации Telegram)
 
 ## Устройство
 
 - `src/lib/types.ts` — единая модель события и профиля
-- `src/lib/mock-events.ts` — моковый сервис событий (даты считаются от текущего момента)
+- `src/lib/mock-events.ts` — моковые события (даты считаются от текущего момента)
+- `db/migrations/` — SQL-миграции (`events`, `sync_runs`), применяются `npm run db:migrate`
+- `src/server/adapters/` — адаптеры источников, приводят данные к единой модели: `jolpica-f1.ts` (+ справочник трасс `f1-names.ts`), `football-data.ts`, `pandascore.ts`
+- `src/server/teams-repo.ts`, `teams-service.ts`, `GET /api/teams` — каталог команд из БД для онбординга (поиск, логотипы)
+- `src/server/sync.ts` — синхронизация: адаптер → upsert в `events`, журнал в `sync_runs`
+- `src/server/events-service.ts` — сервис событий для API (БД + мок)
+- `scripts/` — `migrate.ts`, `sync.ts`, `worker.ts` (запускаются через `tsx`)
+- `docs/data-sources.md` — итог ресерча источников данных
 - `src/lib/time.ts` — часовые пояса на чистом `Intl`: хранение в UTC, пересчёт только при выводе, DST учитывается автоматически
 - `src/lib/store.tsx` — профиль (пока в `localStorage`), загрузка событий, фильтр по профилю
 - `src/lib/telegram.ts` — обвязка Telegram WebApp: `ready`/`expand`, цвета шапки, BackButton, хаптика
@@ -46,5 +64,4 @@ npm run dev        # http://localhost:3000
 ## Что дальше
 
 - Перенести профиль из `localStorage` в сервис пользователей (PostgreSQL) и сессию по `initData`
-- Заменить `getMockEvents` на сервис событий и адаптеры (Jolpica-F1, football-data.org, PandaScore)
 - Отправлять настройки напоминаний и дайджеста в планировщик и бота

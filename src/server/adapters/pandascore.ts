@@ -1,0 +1,160 @@
+import type { SportId } from "@/lib/types";
+import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
+
+/**
+ * Адаптер PandaScore (бесплатный план Fixtures: 1000 запросов/ч). Ключ — PANDASCORE_TOKEN, только на сервере.
+ *
+ * Что берём: матчи топ-турниров (tier из ESPORTS_TIERS, по умолчанию s,a,b)
+ * и любые матчи «топ-команд» — тех, кто играл в таких турнирах за последний месяц.
+ * Так в межсезонье видны матчи Spirit/NAVI и т. п. в турнирах уровнем ниже, но нет сотен мелких лиг.
+ */
+
+const BASE = "https://api.pandascore.co";
+
+const GAMES: { slug: string; sport: SportId; label: string }[] = [
+  { slug: "csgo", sport: "cs2", label: "CS2" },
+  { slug: "dota2", sport: "dota2", label: "Dota 2" },
+];
+
+const UPCOMING_PAGES = 3;
+const PAST_PAGES = 10;
+/** Сколько дней прошлого смотреть, чтобы понять, кто сейчас «топ-команда» */
+const TOP_WINDOW_DAYS = 30;
+const DAYS_AHEAD = 21;
+
+interface PsTeam {
+  id: number;
+  name: string;
+  acronym: string | null;
+  image_url: string | null;
+  location: string | null;
+}
+
+interface PsMatch {
+  id: number;
+  name: string;
+  status: "not_started" | "running" | "finished" | "postponed" | "canceled";
+  begin_at: string | null;
+  scheduled_at: string | null;
+  number_of_games: number | null;
+  match_type: string | null;
+  opponents: { opponent: PsTeam; type: string }[];
+  league: { id: number; name: string } | null;
+  serie: { full_name: string | null; name: string | null } | null;
+  tournament: { name: string; tier: string | null } | null;
+}
+
+function tiers(): Set<string> {
+  return new Set((process.env.ESPORTS_TIERS ?? "s,a,b").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+}
+
+const teamId = (id: number) => `ps-${id}`;
+const shortOf = (t: PsTeam) => (t.acronym || t.name).replace(/\s+/g, "").slice(0, 4).toUpperCase();
+
+function bestOf(m: PsMatch): string | undefined {
+  if (!m.number_of_games) return undefined;
+  return m.match_type === "best_of" || !m.match_type ? `bo${m.number_of_games}` : undefined;
+}
+
+function statusOf(s: PsMatch["status"]): NormalizedEvent["status"] {
+  if (s === "postponed") return "postponed";
+  if (s === "canceled") return "cancelled";
+  return undefined;
+}
+
+export const pandaScore: Adapter = {
+  source: "PandaScore",
+  sports: GAMES.map((g) => g.sport),
+  async fetch() {
+    const token = process.env.PANDASCORE_TOKEN;
+    if (!token) throw new Error("PANDASCORE_TOKEN не задан");
+    const headers = { Authorization: `Bearer ${token}` };
+    const allowed = tiers();
+    const now = Date.now();
+    const events: NormalizedEvent[] = [];
+    const teams = new Map<number, NormalizedTeam>();
+
+    const page = async (path: string) => {
+      const list = await fetchJson<PsMatch[]>(`${BASE}${path}`, { headers });
+      await sleep(250);
+      return list;
+    };
+
+    for (const game of GAMES) {
+      const isTop = (m: PsMatch) => allowed.has(m.tournament?.tier ?? "");
+
+      // 1. Прошедшие матчи за TOP_WINDOW_DAYS → топ-команды с «весом» по числу матчей.
+      // Важно: range по begin_at, иначе сортировка ставит матчи без даты первыми.
+      const range = `range[begin_at]=${new Date(now - TOP_WINDOW_DAYS * 86400_000).toISOString()},${new Date(now).toISOString()}`;
+      const past: PsMatch[] = [];
+      for (let p = 1; p <= PAST_PAGES; p++) {
+        const list = await page(`/${game.slug}/matches/past?per_page=100&page=${p}&sort=-begin_at&${range}`);
+        past.push(...list);
+        if (list.length < 100) break;
+      }
+      const upcoming: PsMatch[] = [];
+      for (let p = 1; p <= UPCOMING_PAGES; p++) {
+        const list = await page(`/${game.slug}/matches/upcoming?per_page=100&page=${p}&sort=begin_at`);
+        upcoming.push(...list);
+        if (list.length < 100) break;
+      }
+      const running = await page(`/${game.slug}/matches/running?per_page=100`);
+
+      const topIds = new Set<number>();
+      const addTeams = (m: PsMatch) => {
+        for (const { opponent: o, type } of m.opponents) {
+          if (type !== "Team") continue;
+          topIds.add(o.id);
+          const prev = teams.get(o.id);
+          teams.set(o.id, {
+            id: teamId(o.id),
+            externalId: String(o.id),
+            sport: game.sport,
+            name: o.name,
+            short: shortOf(o),
+            league: prev?.league ?? m.league?.name ?? game.label,
+            logoUrl: o.image_url ?? undefined,
+            country: o.location ?? undefined,
+            weight: (prev?.weight ?? 0) + 1,
+          });
+        }
+      };
+      for (const m of [...past, ...upcoming, ...running]) if (isTop(m)) addTeams(m);
+
+      // 2. События: топ-турнир или участвует топ-команда; без «зависших» матчей из прошлого
+      const seen = new Set<number>();
+      for (const m of [...running, ...upcoming, ...past]) {
+        if (seen.has(m.id)) continue;
+        seen.add(m.id);
+        const begin = m.begin_at ?? m.scheduled_at;
+        if (!begin) continue;
+        const t = new Date(begin).getTime();
+        if (t > now + DAYS_AHEAD * 86400_000 || t < now - 3 * 86400_000) continue;
+        if (m.status === "not_started" && t < now - 12 * 3600_000) continue; // источник забыл обновить
+        const opps = m.opponents.filter((o) => o.type === "Team").map((o) => o.opponent);
+        if (!isTop(m) && !opps.some((o) => topIds.has(o.id))) continue;
+
+        const names = opps.map((o) => o.name);
+        while (names.length < 2) names.push("TBD");
+        const serie = m.serie?.full_name || m.serie?.name || "";
+        events.push({
+          id: `ps-${m.id}`,
+          externalId: String(m.id),
+          sport: game.sport,
+          title: `${names[0]} — ${names[1]}`,
+          tournament: [m.league?.name, serie].filter(Boolean).join(" ") || game.label,
+          stage: [m.tournament?.name, bestOf(m)].filter(Boolean).join(", ") || undefined,
+          participants: opps.map((o) => ({ id: teamId(o.id), name: o.name, short: shortOf(o), ...(o.image_url ? { logo: o.image_url } : {}) })),
+          startsAt: new Date(begin).toISOString(),
+          durationMin: Math.max(1, m.number_of_games ?? 1) * 55,
+          status: statusOf(m.status),
+          source: "PandaScore",
+          venue: { city: "", tz: "UTC" }, // онлайн или площадка неизвестна — «местное время» не показываем
+          raw: m,
+        });
+      }
+    }
+
+    return { events, teams: [...teams.values()] };
+  },
+};

@@ -86,7 +86,7 @@ function EventView({ e }: { e: SportEvent }) {
           <span>Начало у тебя</span>
           <span>{formatTime(start, profile.tz)} · {cityForTz(profile.tz)}, {offsetLabel(profile.tz, start)}</span>
         </div>
-        {e.venue.tz !== profile.tz && (
+        {e.venue.city && e.venue.tz !== profile.tz && (
           <div className="kv">
             <span>Местное время</span>
             <span>{formatTime(start, e.venue.tz)} · {e.venue.city}, {offsetLabel(e.venue.tz, start)}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { sportById } from "@/lib/catalog";
 import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { eventSubtitle } from "@/lib/events";
@@ -96,7 +97,7 @@ export function NextCard({ e }: { e: SportEvent }) {
           )}
         </h2>
         <span style={{ fontSize: 14 }}>
-          {e.sport === "football" ? "Футбол" : e.sport === "f1" ? "Формула 1" : e.sport === "cs2" ? "CS2" : "Баскетбол"} ·{" "}
+          {sportById(e.sport).name} ·{" "}
           {eventSubtitle(e)}
         </span>
       </div>

@@ -4,19 +4,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { Profile, SportEvent } from "./types";
 import { detectTimezone } from "./time";
 import { getWebApp, type TelegramUser } from "./telegram";
-import { TEAMS } from "./catalog";
 import { matchesProfile } from "./events";
 
 const STORAGE_KEY = "aconite.profile.v1";
 
-/** Профиль по умолчанию — сценарий из описания проекта (Спартак, F1, Team Spirit). */
+/** Профиль по умолчанию: футбол, F1 и CS2 без выбранных команд (показываются все матчи дисциплины). */
 export function defaultProfile(): Profile {
   return {
     onboarded: false,
     tz: detectTimezone(),
     tzAuto: true,
     sports: ["football", "f1", "cs2"],
-    teams: ["spartak", "spirit"],
+    teams: [],
+    teamCache: {},
     f1All: true,
     digest: { enabled: true, time: "09:00" },
     reminders: { enabled: true, lead: "1h" },
@@ -54,7 +54,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setProfile({ ...defaultProfile(), ...JSON.parse(raw) });
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Profile>;
+        // Старые профили хранили id мок-команд без сведений о них — такие команды сбрасываем.
+        if (!saved.teamCache) Object.assign(saved, { teams: [], teamCache: {} });
+        setProfile({ ...defaultProfile(), ...saved });
+      }
     } catch {}
     const wa = getWebApp();
     if (wa) {
@@ -111,7 +116,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const myEvents = useMemo(() => {
     const teamSports = new Set(
-      TEAMS.filter((t) => profile.teams.includes(t.id)).map((t) => t.sport as string),
+      profile.teams.map((id) => profile.teamCache[id]?.sport).filter(Boolean) as string[],
     );
     return events
       .filter((e) => matchesProfile(e, profile, teamSports))

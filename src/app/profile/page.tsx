@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useApp } from "@/lib/store";
-import { REMINDER_LEADS, SPORTS, teamById } from "@/lib/catalog";
+import { REMINDER_LEADS, SPORTS } from "@/lib/catalog";
 import { offsetLabel } from "@/lib/time";
 import { Avatar, BackButton, Guard, Logo, Switch } from "@/components/ui";
 import { IconChevron, IconEdit, IconGlobe, IconPlus } from "@/components/icons";
@@ -11,7 +11,7 @@ const DIGEST_TIMES = ["07:00", "08:00", "09:00", "10:00", "12:00", "18:00"];
 
 function Profile() {
   const { profile, update, reset, now, user } = useApp();
-  const teams = profile.teams.map(teamById).filter((t) => t && profile.sports.includes(t.sport));
+  const teams = profile.teams.map((id) => profile.teamCache[id]).filter((t) => t && profile.sports.includes(t.sport));
   const leadLabel = REMINDER_LEADS.find((r) => r.id === profile.reminders.lead)!;
 
   return (
@@ -128,7 +128,7 @@ function Profile() {
       </div>
 
       <p className="dev-bar">
-        Мок-режим · данные не сохраняются на сервере
+        Профиль хранится в браузере · на сервер пока не отправляется
         <button type="button" onClick={() => { localStorage.clear(); reset(); location.href = "/onboarding/timezone"; }}>
           сбросить онбординг
         </button>

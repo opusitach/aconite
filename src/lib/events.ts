@@ -28,9 +28,20 @@ export function eventSubtitle(e: SportEvent): string {
   return [e.tournament, e.stage].filter(Boolean).join(e.sport === "football" ? ", " : " · ");
 }
 
+const FOOTBALL_TAGS: Record<string, string> = {
+  РПЛ: "РПЛ",
+  АПЛ: "АПЛ",
+  "Ла Лига": "ЛА ЛИГА",
+  Бундеслига: "БУНДЕСЛИГА",
+  "Серия А": "СЕРИЯ А",
+  "Лига 1": "ЛИГА 1",
+  "Лига чемпионов": "ЛЧ",
+};
+
 export function sportTag(e: SportEvent): string {
   if (e.sport === "football") {
-    if (e.tournament === "РПЛ") return "РПЛ";
+    const tag = FOOTBALL_TAGS[e.tournament];
+    if (tag) return tag;
     if (e.tournament.startsWith("Кубок")) return "КУБОК";
   }
   return sportById(e.sport).tag;

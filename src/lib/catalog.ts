@@ -11,16 +11,17 @@ export interface SportInfo {
 }
 
 export const SPORTS: SportInfo[] = [
-  { id: "football", name: "Футбол", hint: "РПЛ, АПЛ, ЛЧ", tag: "ФУТБОЛ", available: true },
+  { id: "football", name: "Футбол", hint: "АПЛ, Ла Лига, ЛЧ", tag: "ФУТБОЛ", available: true },
   { id: "f1", name: "Формула 1", hint: "Весь сезон", tag: "F1", available: true, wholeSeason: true },
   { id: "cs2", name: "CS2", hint: "Киберспорт", tag: "CS2", available: true },
   { id: "basketball", name: "Баскетбол", hint: "NBA, Евролига", tag: "NBA", available: true },
   { id: "hockey", name: "Хоккей", hint: "КХЛ, NHL", tag: "ХОККЕЙ", available: false },
-  { id: "dota2", name: "Dota 2", hint: "Киберспорт", tag: "DOTA", available: false },
+  { id: "dota2", name: "Dota 2", hint: "Киберспорт", tag: "DOTA", available: true },
 ];
 
 export const sportById = (id: SportId) => SPORTS.find((s) => s.id === id)!;
 
+/** Мок-каталог: команды мок-событий. Для дисциплин с адаптером каталог берётся из БД (/api/teams). */
 export const TEAMS: Team[] = [
   { id: "spartak", sport: "football", name: "Спартак", short: "СП", league: "РПЛ" },
   { id: "zenit", sport: "football", name: "Зенит", short: "ЗЕН", league: "РПЛ" },

@@ -6,17 +6,25 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "node --env-file-if-exists=.env.local --import tsx scripts/migrate.ts",
+    "sync": "node --env-file-if-exists=.env.local --import tsx scripts/sync.ts",
+    "worker": "node --env-file-if-exists=.env.local --import tsx scripts/worker.ts"
   },
   "dependencies": {
     "next": "16.5.2",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "tsx": "^4.23.16",
     "typescript": "^5.8"
   }
 }

@@ -8,12 +8,16 @@ export interface Team {
   short: string;
   /** Подпись под названием: лига или турниры */
   league: string;
+  /** URL логотипа (из источника), если есть */
+  logo?: string;
 }
 
 export interface Participant {
   id: string;
   name: string;
   short: string;
+  /** URL логотипа из каталога команд, если есть */
+  logo?: string;
 }
 
 /** Статус считается на клиенте по времени, но источник может прислать свой (перенос, отмена). */
@@ -50,6 +54,8 @@ export interface Profile {
   tzAuto: boolean;
   sports: SportId[];
   teams: string[];
+  /** Сведения о выбранных командах (каталог теперь на сервере, а профиль должен знать их вид спорта и имя) */
+  teamCache: Record<string, Team>;
   f1All: boolean;
   digest: { enabled: boolean; time: string };
   reminders: { enabled: boolean; lead: ReminderLead };

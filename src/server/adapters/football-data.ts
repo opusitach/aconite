@@ -1,0 +1,160 @@
+import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
+
+/**
+ * Адаптер football-data.org (бесплатный план: 10 запросов/мин, 12 турниров, расписание с задержкой).
+ * Ключ — FOOTBALL_DATA_TOKEN. Берём топ-лиги Европы и Лигу чемпионов.
+ */
+
+const BASE = "https://api.football-data.org/v4";
+/** Пауза между запросами: 10 запросов/мин → не чаще раза в 6 с, берём с запасом */
+const GAP_MS = 6500;
+/** Окно синхронизации матчей: от «вчера» до +21 дня */
+const DAYS_BACK = 2;
+const DAYS_AHEAD = 21;
+
+/** Код турнира → [название, домашний часовой пояс или null для еврокубков] */
+export const COMPETITIONS: Record<string, { name: string; tag: string; weight: number }> = {
+  PL: { name: "АПЛ", tag: "АПЛ", weight: 60 },
+  PD: { name: "Ла Лига", tag: "ЛА ЛИГА", weight: 50 },
+  BL1: { name: "Бундеслига", tag: "БУНДЕСЛИГА", weight: 40 },
+  SA: { name: "Серия А", tag: "СЕРИЯ А", weight: 30 },
+  FL1: { name: "Лига 1", tag: "ЛИГА 1", weight: 20 },
+  CL: { name: "Лига чемпионов", tag: "ЛЧ", weight: 0 },
+};
+
+/** Страна (как её называет football-data.org) → часовой пояс IANA */
+const COUNTRY_TZ: Record<string, string> = {
+  England: "Europe/London", Scotland: "Europe/London", Wales: "Europe/London",
+  Spain: "Europe/Madrid", Germany: "Europe/Berlin", Italy: "Europe/Rome", France: "Europe/Paris",
+  Portugal: "Europe/Lisbon", Netherlands: "Europe/Amsterdam", Belgium: "Europe/Brussels",
+  Turkey: "Europe/Istanbul", "Czech Republic": "Europe/Prague", Ukraine: "Europe/Kyiv",
+  Greece: "Europe/Athens", Austria: "Europe/Vienna", Norway: "Europe/Oslo", Slovakia: "Europe/Bratislava",
+  Azerbaijan: "Asia/Baku", Switzerland: "Europe/Zurich", Denmark: "Europe/Copenhagen", Sweden: "Europe/Stockholm",
+  Poland: "Europe/Warsaw", Croatia: "Europe/Zagreb", Serbia: "Europe/Belgrade", Hungary: "Europe/Budapest",
+  Cyprus: "Asia/Nicosia", Kazakhstan: "Asia/Almaty", Israel: "Asia/Jerusalem", Romania: "Europe/Bucharest",
+  Bulgaria: "Europe/Sofia", Slovenia: "Europe/Ljubljana", Russia: "Europe/Moscow",
+};
+
+const STAGES: Record<string, string> = {
+  LEAGUE_STAGE: "общий этап",
+  GROUP_STAGE: "групповой этап",
+  PLAYOFFS: "плей-офф",
+  LAST_16: "1/8 финала",
+  QUARTER_FINALS: "1/4 финала",
+  SEMI_FINALS: "1/2 финала",
+  FINAL: "финал",
+};
+
+interface FdTeam {
+  id: number;
+  name: string;
+  shortName?: string;
+  tla?: string;
+  crest?: string;
+  area?: { name: string };
+  venue?: string;
+}
+
+interface FdMatch {
+  id: number;
+  utcDate: string;
+  status: string;
+  stage?: string;
+  matchday?: number | null;
+  homeTeam: { id: number | null; name: string | null; shortName?: string | null; tla?: string | null };
+  awayTeam: { id: number | null; name: string | null; shortName?: string | null; tla?: string | null };
+}
+
+const teamId = (id: number) => `fb-${id}`;
+const shortOf = (t: { tla?: string | null; shortName?: string | null; name?: string | null }) =>
+  (t.tla || t.shortName || t.name || "?").slice(0, 4).toUpperCase();
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+
+function stageLabel(m: FdMatch): string | undefined {
+  const tour = m.matchday ? `${m.matchday}-й тур` : undefined;
+  if (!m.stage || m.stage === "REGULAR_SEASON") return tour;
+  const s = STAGES[m.stage] ?? m.stage.toLowerCase().replace(/_/g, " ");
+  return m.stage === "LEAGUE_STAGE" && tour ? `${s}, ${tour}` : s;
+}
+
+function statusOf(s: string): NormalizedEvent["status"] {
+  if (s === "POSTPONED" || s === "SUSPENDED") return "postponed";
+  if (s === "CANCELLED") return "cancelled";
+  return undefined; // остальное считаем по времени на клиенте
+}
+
+export const footballData: Adapter = {
+  source: "football-data.org",
+  sports: ["football"],
+  async fetch() {
+    const token = process.env.FOOTBALL_DATA_TOKEN;
+    if (!token) throw new Error("FOOTBALL_DATA_TOKEN не задан");
+    const headers = { "X-Auth-Token": token };
+    const now = Date.now();
+    const from = ymd(new Date(now - DAYS_BACK * 86400_000));
+    const to = ymd(new Date(now + DAYS_AHEAD * 86400_000));
+
+    const teams = new Map<number, NormalizedTeam & { venue?: string }>();
+    const matches: { code: string; m: FdMatch }[] = [];
+    let first = true;
+    const call = async <T>(path: string) => {
+      if (!first) await sleep(GAP_MS);
+      first = false;
+      return fetchJson<T>(`${BASE}${path}`, { headers });
+    };
+
+    for (const [code, comp] of Object.entries(COMPETITIONS)) {
+      // Состав турнира — для каталога команд (лига, логотип, страна, стадион)
+      const t = await call<{ teams: FdTeam[] }>(`/competitions/${code}/teams`);
+      for (const x of t.teams) {
+        const prev = teams.get(x.id);
+        // Внутренний чемпионат важнее еврокубка: подпись «АПЛ», а не «Лига чемпионов»
+        if (prev && (code === "CL" || prev.weight >= comp.weight)) continue;
+        teams.set(x.id, {
+          id: teamId(x.id),
+          externalId: String(x.id),
+          sport: "football",
+          name: x.shortName || x.name,
+          short: shortOf(x),
+          league: comp.name,
+          logoUrl: x.crest,
+          country: x.area?.name,
+          weight: comp.weight,
+          venue: x.venue,
+        });
+      }
+      const res = await call<{ matches: FdMatch[] }>(`/competitions/${code}/matches?dateFrom=${from}&dateTo=${to}`);
+      for (const m of res.matches) matches.push({ code, m });
+    }
+
+    const events: NormalizedEvent[] = [];
+    for (const { code, m } of matches) {
+      if (!m.homeTeam.id || !m.awayTeam.id) continue; // соперник ещё не определён
+      const home = teams.get(m.homeTeam.id);
+      const away = teams.get(m.awayTeam.id);
+      const homeName = home?.name ?? m.homeTeam.shortName ?? m.homeTeam.name ?? "?";
+      const awayName = away?.name ?? m.awayTeam.shortName ?? m.awayTeam.name ?? "?";
+      const tz = (home?.country && COUNTRY_TZ[home.country]) || "UTC";
+      events.push({
+        id: `fb-${m.id}`,
+        externalId: String(m.id),
+        sport: "football",
+        title: `${homeName} — ${awayName}`,
+        tournament: COMPETITIONS[code].name,
+        stage: stageLabel(m),
+        participants: [
+          { id: teamId(m.homeTeam.id), name: homeName, short: home?.short ?? shortOf(m.homeTeam) },
+          { id: teamId(m.awayTeam.id), name: awayName, short: away?.short ?? shortOf(m.awayTeam) },
+        ],
+        startsAt: new Date(m.utcDate).toISOString(),
+        durationMin: 110,
+        status: statusOf(m.status),
+        source: "football-data.org",
+        venue: { city: home?.venue ?? home?.country ?? "", tz },
+        raw: m,
+      });
+    }
+
+    return { events, teams: [...teams.values()].map(({ venue: _v, ...t }) => t) };
+  },
+};

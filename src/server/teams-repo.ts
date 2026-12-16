@@ -1,0 +1,69 @@
+import type { SportId, Team } from "@/lib/types";
+import type { NormalizedTeam } from "./adapters/types";
+import { db } from "./db";
+
+interface TeamRow {
+  id: string;
+  sport: SportId;
+  name: string;
+  short: string;
+  league: string;
+  logo_url: string | null;
+}
+
+const toTeam = (r: TeamRow): Team => ({
+  id: r.id,
+  sport: r.sport,
+  name: r.name,
+  short: r.short,
+  league: r.league,
+  ...(r.logo_url ? { logo: r.logo_url } : {}),
+});
+
+/** Поиск по каталогу: по дисциплинам, подстроке имени; самые «весомые» сверху. */
+export async function searchTeams(sports: SportId[], q: string, limitPerSport: number): Promise<Team[]> {
+  const { rows } = await db().query<TeamRow>(
+    `SELECT id, sport, name, short, league, logo_url FROM (
+       SELECT *, row_number() OVER (PARTITION BY sport ORDER BY weight DESC, name) AS rn
+       FROM teams
+       WHERE sport = ANY($1) AND ($2 = '' OR lower(name) LIKE '%' || lower($2) || '%' OR lower(short) = lower($2))
+     ) t WHERE rn <= $3
+     ORDER BY sport, rn`,
+    [sports, q, limitPerSport],
+  );
+  return rows.map(toTeam);
+}
+
+export async function getTeams(ids: string[]): Promise<Team[]> {
+  if (!ids.length) return [];
+  const { rows } = await db().query<TeamRow>(
+    "SELECT id, sport, name, short, league, logo_url FROM teams WHERE id = ANY($1)",
+    [ids],
+  );
+  return rows.map(toTeam);
+}
+
+export async function upsertTeams(source: string, teams: NormalizedTeam[]): Promise<number> {
+  if (!teams.length) return 0;
+  const client = await db().connect();
+  try {
+    await client.query("BEGIN");
+    for (const t of teams) {
+      await client.query(
+        `INSERT INTO teams (id, source, external_id, sport, name, short, league, logo_url, country, weight)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (source, external_id) DO UPDATE SET
+           sport = EXCLUDED.sport, name = EXCLUDED.name, short = EXCLUDED.short, league = EXCLUDED.league,
+           logo_url = EXCLUDED.logo_url, country = EXCLUDED.country, weight = EXCLUDED.weight, updated_at = now()`,
+        [t.id, source, t.externalId, t.sport, t.name, t.short, t.league, t.logoUrl ?? null, t.country ?? null, t.weight],
+      );
+    }
+    await client.query("COMMIT");
+    return teams.length;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}

@@ -1,0 +1,109 @@
+import type { EventStatus, SportEvent } from "@/lib/types";
+import type { NormalizedEvent } from "./adapters/types";
+import { db } from "./db";
+
+interface EventRow {
+  id: string;
+  source: string;
+  sport: SportEvent["sport"];
+  title: string;
+  tournament: string;
+  short_name: string | null;
+  stage: string | null;
+  participants: SportEvent["participants"];
+  starts_at: Date;
+  duration_min: number;
+  status: EventStatus | null;
+  venue_city: string;
+  venue_tz: string;
+  segments: string[] | null;
+}
+
+function rowToEvent(r: EventRow): SportEvent {
+  return {
+    id: r.id,
+    sport: r.sport,
+    title: r.title,
+    tournament: r.tournament,
+    ...(r.short_name ? { shortName: r.short_name } : {}),
+    ...(r.stage ? { stage: r.stage } : {}),
+    participants: r.participants,
+    startsAt: r.starts_at.toISOString(),
+    durationMin: r.duration_min,
+    ...(r.status ? { status: r.status } : {}),
+    source: r.source,
+    venue: { city: r.venue_city, tz: r.venue_tz },
+    ...(r.segments ? { segments: r.segments } : {}),
+  };
+}
+
+const COLS = `id, source, sport, title, tournament, short_name, stage, participants, starts_at,
+  duration_min, status, venue_city, venue_tz, segments`;
+
+/** Подставляет участникам логотипы из каталога команд (одним запросом на всю выборку). */
+async function withLogos(events: SportEvent[]): Promise<SportEvent[]> {
+  const ids = [...new Set(events.flatMap((e) => e.participants.map((p) => p.id)))];
+  if (!ids.length) return events;
+  const { rows } = await db().query<{ id: string; logo_url: string }>(
+    "SELECT id, logo_url FROM teams WHERE id = ANY($1) AND logo_url IS NOT NULL",
+    [ids],
+  );
+  const logos = new Map(rows.map((r) => [r.id, r.logo_url]));
+  for (const e of events) {
+    e.participants = e.participants.map((p) => (logos.has(p.id) ? { ...p, logo: logos.get(p.id) } : p));
+  }
+  return events;
+}
+
+/** События, которые пересекаются с интервалом [from, to). Время в БД — UTC. */
+export async function listEvents(from: Date, to: Date): Promise<SportEvent[]> {
+  const { rows } = await db().query<EventRow>(
+    `SELECT ${COLS} FROM events
+     WHERE starts_at < $2 AND starts_at + make_interval(mins => duration_min) > $1
+     ORDER BY starts_at`,
+    [from, to],
+  );
+  return withLogos(rows.map(rowToEvent));
+}
+
+export async function getEvent(id: string): Promise<SportEvent | null> {
+  const { rows } = await db().query<EventRow>(`SELECT ${COLS} FROM events WHERE id = $1`, [id]);
+  return rows[0] ? (await withLogos([rowToEvent(rows[0])]))[0] : null;
+}
+
+/** Вставка или обновление по (source, external_id). Возвращает число затронутых строк. */
+export async function upsertEvents(events: NormalizedEvent[]): Promise<number> {
+  if (!events.length) return 0;
+  const client = await db().connect();
+  try {
+    await client.query("BEGIN");
+    let n = 0;
+    for (const e of events) {
+      const res = await client.query(
+        `INSERT INTO events (id, source, external_id, sport, title, tournament, short_name, stage,
+           participants, starts_at, duration_min, status, venue_city, venue_tz, segments, raw)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         ON CONFLICT (source, external_id) DO UPDATE SET
+           sport = EXCLUDED.sport, title = EXCLUDED.title, tournament = EXCLUDED.tournament,
+           short_name = EXCLUDED.short_name, stage = EXCLUDED.stage, participants = EXCLUDED.participants,
+           starts_at = EXCLUDED.starts_at, duration_min = EXCLUDED.duration_min, status = EXCLUDED.status,
+           venue_city = EXCLUDED.venue_city, venue_tz = EXCLUDED.venue_tz, segments = EXCLUDED.segments,
+           raw = EXCLUDED.raw, updated_at = now()`,
+        [
+          e.id, e.source, e.externalId, e.sport, e.title, e.tournament, e.shortName ?? null, e.stage ?? null,
+          JSON.stringify(e.participants), e.startsAt, e.durationMin, e.status ?? null,
+          e.venue.city, e.venue.tz, e.segments ? JSON.stringify(e.segments) : null,
+          e.raw === undefined ? null : JSON.stringify(e.raw),
+        ],
+      );
+      n += res.rowCount ?? 0;
+    }
+    await client.query("COMMIT");
+    return n;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}

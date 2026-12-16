@@ -140,6 +140,8 @@ input { font: inherit; }
   width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: #fff; color: var(--muted);
   display: flex; align-items: center; justify-content: center; font-family: var(--f-body); font-size: 10px; font-weight: 600; letter-spacing: 0;
 }
+.logo.has-img { overflow: hidden; }
+.logo.has-img img { width: 72%; height: 72%; object-fit: contain; }
 .logos { display: flex; flex-shrink: 0; }
 .logos .logo { border: 2px solid var(--card); }
 .logos .logo + .logo { margin-left: -10px; }

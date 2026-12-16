@@ -116,11 +116,12 @@ export function Switch({
   );
 }
 
-export function Logo({ p, size }: { p: { short: string }; size?: number }) {
+export function Logo({ p, size }: { p: { short: string; logo?: string }; size?: number }) {
   const style = size ? { width: size, height: size, fontSize: size < 28 ? 8 : 10 } : undefined;
   return (
-    <span className="logo" style={style}>
-      {p.short}
+    <span className={p.logo ? "logo has-img" : "logo"} style={style}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- внешние логотипы источников, без оптимизации */}
+      {p.logo ? <img src={p.logo} alt="" loading="lazy" referrerPolicy="no-referrer" /> : p.short}
     </span>
   );
 }
@@ -131,10 +132,12 @@ export function Logos({ items, size = 30 }: { items: Participant[]; size?: numbe
       {items.map((p, i) => (
         <span
           key={p.id}
-          className="logo"
+          className={p.logo ? "logo has-img" : "logo"}
           style={{ width: size, height: size, fontSize: size < 28 ? 8 : 10, marginLeft: i ? -size / 3 : 0 }}
+          title={p.name}
         >
-          {p.short}
+          {/* eslint-disable-next-line @next/next/no-img-element -- внешние логотипы источников */}
+          {p.logo ? <img src={p.logo} alt="" loading="lazy" referrerPolicy="no-referrer" /> : p.short}
         </span>
       ))}
     </div>

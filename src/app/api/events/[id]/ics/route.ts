@@ -1,7 +1,6 @@
 import { type NextRequest } from "next/server";
-import { getMockEvents } from "@/lib/mock-events";
-import { isValidTimezone } from "@/lib/time";
 import { eventSubtitle } from "@/lib/events";
+import { getEventById } from "@/server/events-service";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +11,7 @@ const esc = (s: string) => s.replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const tz = req.nextUrl.searchParams.get("tz") ?? "Europe/Prague";
-  const e = getMockEvents(isValidTimezone(tz) ? tz : "UTC").find((x) => x.id === id);
+  const e = await getEventById(id, tz);
   if (!e) return new Response("Not found", { status: 404 });
 
   const start = new Date(e.startsAt);
