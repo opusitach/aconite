@@ -1,4 +1,5 @@
 import { CIRCUITS, SESSIONS, gpNames, gpNamesEn } from "./f1-names";
+import type { F1Result, F1ResultRow } from "@/lib/types";
 import { fetchJson, type Adapter, type NormalizedEvent } from "./types";
 
 /**
@@ -75,11 +76,76 @@ export function raceToEvents(race: JolpicaRace): NormalizedEvent[] {
   return events;
 }
 
+// ── Результаты ──────────────────────────────────────────────────────────────
+
+interface JolpicaRow {
+  position: string;
+  positionText?: string;
+  points?: string;
+  status?: string;
+  Driver: { driverId: string; code?: string; givenName: string; familyName: string };
+  Constructor: { constructorId: string };
+  Time?: { time: string };
+  Q1?: string;
+  Q2?: string;
+  Q3?: string;
+}
+
+/** Сессия Jolpica → наш id сессии и ключ протокола в ответе */
+const RESULT_KINDS = [
+  { path: "results", key: "Results", session: "race" },
+  { path: "sprint", key: "SprintResults", session: "sprint" },
+  { path: "qualifying", key: "QualifyingResults", session: "quali" },
+] as const;
+
+/** За сколько дней назад подтягиваем протоколы (старее — экраны уже не показывают) */
+const RESULTS_DAYS = 30;
+
+function toRow(r: JolpicaRow, quali: boolean): F1ResultRow {
+  const classified = !r.positionText || /^\d+$/.test(r.positionText);
+  const time = quali ? (r.Q3 || r.Q2 || r.Q1) : (r.Time?.time ?? (/lap/i.test(r.status ?? "") ? r.status : undefined));
+  return {
+    pos: Number(r.position),
+    driver: r.Driver.driverId,
+    code: r.Driver.code ?? r.Driver.familyName.slice(0, 3).toUpperCase(),
+    name: `${r.Driver.givenName} ${r.Driver.familyName}`,
+    team: r.Constructor.constructorId,
+    ...(time ? { time } : {}),
+    ...(!quali && r.points ? { points: Number(r.points) } : {}),
+    ...(!quali && !classified && r.status ? { status: r.status } : {}),
+  };
+}
+
+/** Протоколы недавних этапов → в result соответствующих сессий */
+async function attachResults(events: NormalizedEvent[], now: Date) {
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const rounds = new Set<string>();
+  for (const e of events) {
+    const age = now.getTime() - new Date(e.startsAt).getTime();
+    if (age > 0 && age < RESULTS_DAYS * 86400_000 && /-(race|sprint|quali)$/.test(e.id)) {
+      rounds.add(e.externalId.split("/").slice(0, 2).join("/"));
+    }
+  }
+  for (const round of rounds) {
+    const [season, r] = round.split("/");
+    for (const kind of RESULT_KINDS) {
+      const ev = byId.get(`f1-${season}-${r.padStart(2, "0")}-${kind.session}`);
+      if (!ev || new Date(ev.startsAt) > now) continue;
+      await new Promise((res) => setTimeout(res, 300)); // лимит 4 запроса/с
+      const data = await fetchJson<{ MRData: { RaceTable: { Races: Record<string, unknown>[] } } }>(
+        `${BASE}/${season}/${r}/${kind.path}/?limit=40`,
+      ).catch(() => null); // сбой одного протокола не должен ронять календарь
+      const rows = data?.MRData.RaceTable.Races[0]?.[kind.key] as JolpicaRow[] | undefined;
+      if (rows?.length) ev.result = { kind: "f1", rows: rows.map((x) => toRow(x, kind.session === "quali")) } satisfies F1Result;
+    }
+  }
+}
+
 export const jolpicaF1: Adapter = {
   source: "Jolpica-F1",
   key: "f1",
-  // Календарь F1 известен на сезон вперёд и меняется редко
-  intervalMin: 1440,
+  // Календарь меняется редко, но протоколы гонок появляются через несколько часов после финиша
+  intervalMin: 360,
   sports: ["f1"],
   async fetch() {
     // Текущий сезон и следующий: календарь следующего обычно публикуют к концу года.
@@ -90,6 +156,7 @@ export const jolpicaF1: Adapter = {
       for (const r of races) out.push(...raceToEvents(r));
       await new Promise((r) => setTimeout(r, 300)); // вежливо к лимиту 4 запроса/с
     }
+    await attachResults(out, new Date());
     return { events: out };
   },
 };

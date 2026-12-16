@@ -1,4 +1,5 @@
 import { CLUBS_RU, cleanClubName } from "./football-names";
+import type { ScoreResult } from "@/lib/types";
 import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
 
 /**
@@ -74,6 +75,33 @@ interface FdMatch {
   matchday?: number | null;
   homeTeam: { id: number | null; name: string | null; shortName?: string | null; tla?: string | null };
   awayTeam: { id: number | null; name: string | null; shortName?: string | null; tla?: string | null };
+  score?: {
+    winner: "HOME_TEAM" | "AWAY_TEAM" | "DRAW" | null;
+    duration?: string;
+    fullTime: { home: number | null; away: number | null };
+    penalties?: { home: number | null; away: number | null };
+  };
+}
+
+const LIVE = new Set(["IN_PLAY", "PAUSED", "LIVE"]);
+
+/** Счёт: итоговый после матча, текущий — во время (если тариф его отдаёт). До начала — нет. */
+function resultOf(m: FdMatch): ScoreResult | undefined {
+  const ft = m.score?.fullTime;
+  if (!ft || ft.home == null || ft.away == null) return undefined;
+  if (m.status !== "FINISHED" && !LIVE.has(m.status)) return undefined;
+  const pen = m.score?.penalties;
+  const winner =
+    m.status !== "FINISHED" ? undefined
+    : m.score?.winner === "HOME_TEAM" ? teamId(m.homeTeam.id!)
+    : m.score?.winner === "AWAY_TEAM" ? teamId(m.awayTeam.id!)
+    : "draw";
+  return {
+    kind: "score",
+    scores: [ft.home, ft.away],
+    ...(winner ? { winner } : {}),
+    ...(pen && pen.home != null && pen.away != null && m.score?.duration === "PENALTY_SHOOTOUT" ? { penalties: [pen.home, pen.away] as [number, number] } : {}),
+  };
 }
 
 const teamId = (id: number) => `fb-${id}`;
@@ -192,6 +220,7 @@ export const footballData: Adapter = {
         startsAt: new Date(m.utcDate).toISOString(),
         durationMin: 110,
         status: statusOf(m.status),
+        result: resultOf(m),
         source: "football-data.org",
         venue: { city: home?.venue ?? home?.country ?? "", tz },
         en: {

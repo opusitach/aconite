@@ -49,7 +49,43 @@ export interface SportEvent {
   venue: { city: string; tz: string };
   /** Сегменты сессии, например Q1/Q2/Q3 у квалификации F1 */
   segments?: string[];
+  /** Результат: счёт матча (в том числе текущий) или протокол сессии F1 */
+  result?: EventResult;
 }
+
+/** Счёт матча: scores — по участникам в порядке participants (голы или выигранные карты) */
+export interface ScoreResult {
+  kind: "score";
+  scores: [number, number];
+  /** id победителя или "draw"; нет — матч ещё идёт */
+  winner?: string;
+  /** Серия пенальти (футбол) */
+  penalties?: [number, number];
+}
+
+/** Строка протокола F1 */
+export interface F1ResultRow {
+  pos: number;
+  /** driverId Jolpica — по нему находим пилота в составе (src/lib/f1-grid.ts) */
+  driver: string;
+  code: string;
+  /** Имя из источника (латиницей) — на случай пилота не из состава */
+  name: string;
+  /** constructorId Jolpica */
+  team: string;
+  /** Время/отставание гонки или лучший круг квалификации */
+  time?: string;
+  points?: number;
+  /** Сход, дисквалификация и т. п. */
+  status?: string;
+}
+
+export interface F1Result {
+  kind: "f1";
+  rows: F1ResultRow[];
+}
+
+export type EventResult = ScoreResult | F1Result;
 
 export type ReminderLead = "15m" | "1h" | "3h" | "morning";
 

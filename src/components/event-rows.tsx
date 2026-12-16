@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { eventStatus, eventSubtitle, sportTag } from "@/lib/events";
 import { formatTime } from "@/lib/time";
+import { f1Summary, scoreText } from "@/lib/results";
 import type { ReminderLead, SportEvent } from "@/lib/types";
 import { Logos } from "./ui";
 import { SportIcon } from "./icons";
@@ -19,7 +20,10 @@ export function EventRow({ e }: { e: SportEvent }) {
   const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
   const finished = status === "finished";
-  const sub = finished ? `${e.sport === "f1" ? m.common.f1 : e.tournament} · ${m.common.finished}` : eventSubtitle(e);
+  const score = scoreText(e, m);
+  // Завершённая сессия F1 с протоколом — победитель или поул вместо «завершено»
+  const f1 = finished ? f1Summary(e, m, lang) : undefined;
+  const sub = finished ? `${e.sport === "f1" ? m.common.f1 : e.tournament} · ${f1 ?? m.common.finished}` : eventSubtitle(e);
   return (
     <Link href={`/event/${e.id}`} className={`row${finished ? " finished" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
@@ -29,7 +33,11 @@ export function EventRow({ e }: { e: SportEvent }) {
         <span className="row-sub">{e.sport === "f1" && !finished ? `${m.common.f1} · ${e.tournament}` : sub}</span>
       </div>
       {status === "live" && <span className="dot" aria-label={m.common.live} />}
-      <span className={`tag${finished ? " dim" : ""}`}>{sportTag(e, lang)}</span>
+      {score ? (
+        <span className={`score${status === "live" ? " live" : ""}`}>{score.split(" ")[0]}</span>
+      ) : (
+        <span className={`tag${finished ? " dim" : ""}`}>{sportTag(e, lang)}</span>
+      )}
     </Link>
   );
 }
@@ -38,6 +46,7 @@ export function EventRow({ e }: { e: SportEvent }) {
 export function CompactRow({ e }: { e: SportEvent }) {
   const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
+  const score = scoreText(e, m)?.split(" ")[0];
   return (
     <Link href={`/event/${e.id}`} className={`crow${status === "finished" ? " finished" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
@@ -50,7 +59,7 @@ export function CompactRow({ e }: { e: SportEvent }) {
       </span>
       <span className="title">{e.sport === "f1" ? `${e.title} · ${e.shortName ?? e.tournament}` : e.title}</span>
       {status === "live" && <span className="dot" aria-label={m.common.live} />}
-      <span className="mini-tag">{sportTag(e, lang)}</span>
+      {score ? <span className={`mini-score${status === "live" ? " live" : ""}`}>{score}</span> : <span className="mini-tag">{sportTag(e, lang)}</span>}
     </Link>
   );
 }

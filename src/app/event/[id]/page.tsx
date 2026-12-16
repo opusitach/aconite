@@ -1,6 +1,9 @@
 "use client";
 
-import { isF1Pick } from "@/lib/f1-grid";
+import { useEffect, useState } from "react";
+import { f1DriverByJolpica, f1TeamByJolpica, isF1Pick, isPickedRow } from "@/lib/f1-grid";
+import { f1DriverName, f1Status, scoreText } from "@/lib/results";
+import type { F1Result } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { cityForTz, REMINDER_LEADS } from "@/lib/catalog";
@@ -18,6 +21,7 @@ function EventView({ e }: { e: SportEvent }) {
   const start = new Date(e.startsAt);
   const status = eventStatus(e, now);
   const sportName = m.sports[e.sport].name;
+  const score = scoreText(e, m);
   // Выбранные пилоты и команды F1 — сессия общая для всех, поэтому показываем их отдельной строкой
   const f1Mine = profile.teams.filter(isF1Pick).map((id) => profile.teamCache[id]?.name).filter(Boolean);
   const countdown =
@@ -53,7 +57,9 @@ function EventView({ e }: { e: SportEvent }) {
               <span className="side-name">{e.participants[0].name}</span>
             </div>
             <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, paddingTop: 6 }}>
-              <span className="num" style={{ fontSize: 60 }}>{formatTime(start, profile.tz)}</span>
+              {/* Есть счёт — он вместо времени начала */}
+              <span className="num" style={{ fontSize: 60 }}>{score ? score.split(" ")[0] : formatTime(start, profile.tz)}</span>
+              {score?.includes(" ") && <span className="kicker" style={{ fontSize: 11 }}>{score.slice(score.indexOf(" ") + 1)}</span>}
               <span className="kicker" style={{ fontSize: 11 }}>{countdown}</span>
             </span>
             <div className="side">
@@ -74,6 +80,8 @@ function EventView({ e }: { e: SportEvent }) {
           {formatDayLong(dayKey(start, profile.tz), lang)} · {m.event.status[status]}
         </p>
       </div>
+
+      {e.result?.kind === "f1" && <F1Results result={e.result} />}
 
       <div className="list">
         <div className="kv"><span>{m.event.tournament}</span><span>{eventSubtitle(e)}</span></div>
@@ -120,9 +128,24 @@ function EventView({ e }: { e: SportEvent }) {
 
 function EventPage() {
   const { id } = useParams<{ id: string }>();
-  const { events, eventsLoading, m } = useApp();
-  const e = events.find((x) => x.id === id);
-  if (eventsLoading) return <main className="screen"><div className="skeleton" style={{ height: 220 }} /></main>;
+  const { events, eventsLoading, m, lang } = useApp();
+  const listed = events.find((x) => x.id === id);
+  // Событие старше окна расписания (например, гонка недельной давности) — берём по id
+  const [fetched, setFetched] = useState<{ id: string; lang: string; e: SportEvent | null } | null>(null);
+  const need = !eventsLoading && !listed;
+  useEffect(() => {
+    if (!need) return;
+    let alive = true;
+    fetch(`/api/events/${encodeURIComponent(id)}?lang=${lang}`)
+      .then((r) => (r.ok ? r.json() : { event: null }))
+      .then((d: { event: SportEvent | null }) => alive && setFetched({ id, lang, e: d.event }))
+      .catch(() => alive && setFetched({ id, lang, e: null }));
+    return () => {
+      alive = false;
+    };
+  }, [need, id, lang]);
+  const e = listed ?? (fetched?.id === id && fetched.lang === lang ? fetched.e : undefined);
+  if (eventsLoading || (need && e === undefined)) return <main className="screen"><div className="skeleton" style={{ height: 220 }} /></main>;
   if (!e)
     return (
       <main className="screen">
@@ -138,5 +161,44 @@ export default function Page() {
     <Guard>
       <EventPage />
     </Guard>
+  );
+}
+
+/** Протокол сессии F1: первые 10 и твои пилоты (подсвечены), остальные — по кнопке */
+function F1Results({ result }: { result: F1Result }) {
+  const { profile, m, lang } = useApp();
+  const [all, setAll] = useState(false);
+  const rows = [...result.rows].sort((a, b) => a.pos - b.pos);
+  const shown = all ? rows : rows.filter((r) => r.pos <= 10 || isPickedRow(profile.teams, r.driver, r.team));
+  return (
+    <div className="section">
+      <span className="label">{m.event.results}</span>
+      <div className="list">
+        {shown.map((r) => {
+          const d = f1DriverByJolpica(r.driver, lang);
+          const team = f1TeamByJolpica(r.team, lang);
+          const mine = isPickedRow(profile.teams, r.driver, r.team);
+          return (
+            <div key={r.driver} className={`f1-row${mine ? " mine" : ""}`}>
+              <span className="f1-pos">{r.status ? "—" : r.pos}</span>
+              <Logo p={d ?? { short: r.code, color: team?.color, textColor: team?.textColor }} size={32} />
+              <span className="main">
+                <b>{f1DriverName(r.driver, r.name, lang)}</b>
+                <small>{team?.name ?? r.team}</small>
+              </span>
+              <span className="f1-time">
+                <span>{r.status ? f1Status(r.status, lang) : r.time ? f1Status(r.time, lang) : ""}</span>
+                {r.points ? <small>{m.event.pts(r.points)}</small> : null}
+              </span>
+            </div>
+          );
+        })}
+        {rows.length > shown.length || all ? (
+          <button type="button" className="f1-more" onClick={() => setAll(!all)}>
+            {all ? m.event.showLess : m.event.showAll(rows.length)}
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }

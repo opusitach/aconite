@@ -1,3 +1,4 @@
+import type { ScoreResult } from "@/lib/types";
 import type { SportId } from "@/lib/types";
 import { TBD, TBD_EN, esportsStage, esportsStageEn, esportsTournament, esportsTournamentEn } from "./esports-names";
 import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
@@ -44,6 +45,17 @@ interface PsMatch {
   league: { id: number; name: string } | null;
   serie: { full_name: string | null; name: string | null } | null;
   tournament: { name: string; tier: string | null } | null;
+  results?: { team_id: number; score: number }[];
+  winner_id?: number | null;
+}
+
+/** Счёт по картам в порядке участников; победитель — когда матч завершён */
+function resultOf(m: PsMatch, opps: PsTeam[]): ScoreResult | undefined {
+  if ((m.status !== "finished" && m.status !== "running") || opps.length !== 2 || !m.results?.length) return undefined;
+  const score = (id: number) => m.results!.find((r) => r.team_id === id)?.score ?? 0;
+  const scores: [number, number] = [score(opps[0].id), score(opps[1].id)];
+  const winner = m.status === "finished" ? (m.winner_id ? teamId(m.winner_id) : "draw") : undefined;
+  return { kind: "score", scores, ...(winner ? { winner } : {}) };
 }
 
 function tiers(): Set<string> {
@@ -156,6 +168,7 @@ export const pandaScore: Adapter = {
           startsAt: new Date(begin).toISOString(),
           durationMin: Math.max(1, m.number_of_games ?? 1) * 55,
           status: statusOf(m.status),
+          result: resultOf(m, opps),
           source: "PandaScore",
           venue: { city: "", tz: "UTC" }, // онлайн или площадка неизвестна — «местное время» не показываем
           // Названия команд и так латиницей — переводим только подписи турнира и этапа

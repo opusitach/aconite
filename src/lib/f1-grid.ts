@@ -73,6 +73,28 @@ export const F1_DRIVERS: F1Driver[] = [
   { id: "bottas", ru: "Валттери Боттас", en: "Valtteri Bottas", number: 77, team: "cadillac", photo: "cadillac/valbot01" },
 ];
 
+/** driverId в Jolpica, если он отличается от нашего id */
+const JOLPICA_DRIVER: Record<string, string> = {
+  max_verstappen: "verstappen",
+  arvid_lindblad: "lindblad",
+  rafael_camara: "camara",
+};
+
+/** Пилот из протокола Jolpica → запись состава (имя на языке, фото, цвет команды) */
+export function f1DriverByJolpica(driverId: string, lang: Lang): Team | undefined {
+  return f1PickById(DRIVER_PREFIX + (JOLPICA_DRIVER[driverId] ?? driverId), lang);
+}
+
+/** Команда по constructorId Jolpica (у нас те же id) */
+export function f1TeamByJolpica(constructorId: string, lang: Lang): Team | undefined {
+  return f1PickById(TEAM_PREFIX + constructorId, lang);
+}
+
+/** Выбран ли пилот или его команда в профиле — чтобы подсветить строку протокола */
+export function isPickedRow(teams: string[], driverId: string, constructorId: string): boolean {
+  return teams.includes(DRIVER_PREFIX + (JOLPICA_DRIVER[driverId] ?? driverId)) || teams.includes(TEAM_PREFIX + constructorId);
+}
+
 const TEAM_PREFIX = "f1t-";
 const DRIVER_PREFIX = "f1d-";
 

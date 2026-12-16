@@ -1,4 +1,4 @@
-import type { EventStatus, SportEvent } from "@/lib/types";
+import type { EventResult, EventStatus, SportEvent } from "@/lib/types";
 import type { EventEn, NormalizedEvent } from "./adapters/types";
 import { db } from "./db";
 
@@ -18,6 +18,7 @@ interface EventRow {
   venue_tz: string;
   segments: string[] | null;
   i18n: { en?: EventEn } | null;
+  result: EventResult | null;
 }
 
 export type Lang = "ru" | "en";
@@ -42,11 +43,12 @@ function rowToEvent(r: EventRow, lang: Lang): SportEvent {
     source: r.source,
     venue: { city: en?.venueCity ?? r.venue_city, tz: r.venue_tz },
     ...(r.segments ? { segments: r.segments } : {}),
+    ...(r.result ? { result: r.result } : {}),
   };
 }
 
 const COLS = `id, source, sport, title, tournament, short_name, stage, participants, starts_at,
-  duration_min, status, venue_city, venue_tz, segments, i18n`;
+  duration_min, status, venue_city, venue_tz, segments, i18n, result`;
 
 /** Подставляет участникам логотипы из каталога команд (одним запросом на всю выборку). */
 async function withLogos(events: SportEvent[]): Promise<SportEvent[]> {
@@ -89,20 +91,23 @@ export async function upsertEvents(events: NormalizedEvent[]): Promise<number> {
     for (const e of events) {
       const res = await client.query(
         `INSERT INTO events (id, source, external_id, sport, title, tournament, short_name, stage,
-           participants, starts_at, duration_min, status, venue_city, venue_tz, segments, raw, i18n)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+           participants, starts_at, duration_min, status, venue_city, venue_tz, segments, raw, i18n, result)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
          ON CONFLICT (source, external_id) DO UPDATE SET
            sport = EXCLUDED.sport, title = EXCLUDED.title, tournament = EXCLUDED.tournament,
            short_name = EXCLUDED.short_name, stage = EXCLUDED.stage, participants = EXCLUDED.participants,
            starts_at = EXCLUDED.starts_at, duration_min = EXCLUDED.duration_min, status = EXCLUDED.status,
            venue_city = EXCLUDED.venue_city, venue_tz = EXCLUDED.venue_tz, segments = EXCLUDED.segments,
-           raw = EXCLUDED.raw, i18n = EXCLUDED.i18n, updated_at = now()`,
+           raw = EXCLUDED.raw, i18n = EXCLUDED.i18n,
+           -- источник временно не отдал результат (сбой запроса) — не стираем уже известный
+           result = COALESCE(EXCLUDED.result, events.result), updated_at = now()`,
         [
           e.id, e.source, e.externalId, e.sport, e.title, e.tournament, e.shortName ?? null, e.stage ?? null,
           JSON.stringify(e.participants), e.startsAt, e.durationMin, e.status ?? null,
           e.venue.city, e.venue.tz, e.segments ? JSON.stringify(e.segments) : null,
           e.raw === undefined ? null : JSON.stringify(e.raw),
           JSON.stringify(e.en ? { en: e.en } : {}),
+          e.result ? JSON.stringify(e.result) : null,
         ],
       );
       n += res.rowCount ?? 0;
