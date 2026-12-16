@@ -53,3 +53,37 @@ export async function syncAll(only?: string[], onStart?: (source: string) => voi
   }
   return results;
 }
+
+/** После неудачи пробуем снова не позже чем через столько минут */
+const RETRY_AFTER_FAIL_MIN = 15;
+
+/** Интервал обновления источника: SYNC_<KEY>_MIN из окружения или значение адаптера */
+export function intervalFor(a: Adapter): number {
+  const env = Number(process.env[`SYNC_${a.key.toUpperCase()}_MIN`]);
+  return env > 0 ? env : a.intervalMin;
+}
+
+export interface SourceState {
+  adapter: Adapter;
+  intervalMin: number;
+  /** Конец последней попытки и её результат (null — ни разу не синхронизировался) */
+  last: { at: Date; ok: boolean } | null;
+  /** Когда пора обновлять */
+  dueAt: Date;
+}
+
+/** Состояние источников по журналу sync_runs: когда обновлялись и когда следующий раз. */
+export async function sourceStates(): Promise<SourceState[]> {
+  const { rows } = await db().query<{ source: string; finished_at: Date; ok: boolean }>(
+    `SELECT DISTINCT ON (source) source, finished_at, ok
+     FROM sync_runs WHERE finished_at IS NOT NULL
+     ORDER BY source, finished_at DESC`,
+  );
+  const last = new Map(rows.map((r) => [r.source, { at: r.finished_at, ok: r.ok }]));
+  return ADAPTERS.map((adapter) => {
+    const intervalMin = intervalFor(adapter);
+    const l = last.get(adapter.source) ?? null;
+    const waitMin = !l ? 0 : l.ok ? intervalMin : Math.min(intervalMin, RETRY_AFTER_FAIL_MIN);
+    return { adapter, intervalMin, last: l, dueAt: new Date((l?.at.getTime() ?? 0) + waitMin * 60_000) };
+  });
+}

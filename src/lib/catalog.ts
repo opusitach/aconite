@@ -1,3 +1,4 @@
+import { tzCity } from "./timezones";
 import type { SportId, Team, ReminderLead } from "./types";
 
 export interface SportInfo {
@@ -76,8 +77,9 @@ export const TIMEZONES: TzOption[] = [
   { tz: "UTC", city: "UTC" },
 ];
 
+/** Город часового пояса по-русски (полный словарь — в timezones.ts) */
 export function cityForTz(tz: string): string {
-  return TIMEZONES.find((t) => t.tz === tz)?.city ?? tz.split("/").pop()!.replace(/_/g, " ");
+  return TIMEZONES.find((t) => t.tz === tz)?.city ?? tzCity(tz);
 }
 
 export const REMINDER_LEADS: { id: ReminderLead; label: string; short: string }[] = [

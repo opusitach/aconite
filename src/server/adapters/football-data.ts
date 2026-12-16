@@ -102,6 +102,9 @@ function statusOf(s: string): NormalizedEvent["status"] {
 
 export const footballData: Adapter = {
   source: "football-data.org",
+  key: "football",
+  // Время матчей уточняется за 1–2 недели, переносы редки; один проход — 13 запросов из лимита 10 в минуту
+  intervalMin: 180,
   sports: ["football"],
   async fetch() {
     const token = process.env.FOOTBALL_DATA_TOKEN;

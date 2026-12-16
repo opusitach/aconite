@@ -66,6 +66,9 @@ function statusOf(s: PsMatch["status"]): NormalizedEvent["status"] {
 
 export const pandaScore: Adapter = {
   source: "PandaScore",
+  key: "esports",
+  // Сетки турниров заполняются по ходу дня, матчи часто сдвигаются; лимит 1000 запросов в час, проход — около 30
+  intervalMin: 60,
   sports: GAMES.map((g) => g.sport),
   async fetch() {
     const token = process.env.PANDASCORE_TOKEN;

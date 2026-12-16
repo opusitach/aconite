@@ -75,6 +75,9 @@ export function raceToEvents(race: JolpicaRace): NormalizedEvent[] {
 
 export const jolpicaF1: Adapter = {
   source: "Jolpica-F1",
+  key: "f1",
+  // Календарь F1 известен на сезон вперёд и меняется редко
+  intervalMin: 1440,
   sports: ["f1"],
   async fetch() {
     // Текущий сезон и следующий: календарь следующего обычно публикуют к концу года.

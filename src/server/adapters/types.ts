@@ -33,8 +33,12 @@ export interface AdapterResult {
 export interface Adapter {
   /** Название источника, оно же показывается в карточке события («Источник») */
   source: string;
+  /** Короткий ключ для настроек: SYNC_<KEY>_MIN в .env.local переопределяет интервал */
+  key: string;
   /** Какие дисциплины покрывает: для них мок больше не подмешивается */
   sports: SportId[];
+  /** Как часто обновлять источник в планировщике (npm run worker), минут */
+  intervalMin: number;
   fetch(): Promise<AdapterResult>;
 }
 
