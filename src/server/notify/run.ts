@@ -9,7 +9,7 @@ import type { Profile, SportEvent } from "@/lib/types";
 import { db } from "../db";
 import { listEvents } from "../events-repo";
 import { appUrl, sendMessage, TelegramError, type InlineButton } from "../telegram-bot";
-import { planNotifications, type Planned } from "./plan";
+import { langOf, planNotifications, type Planned } from "./plan";
 
 interface UserRow {
   telegram_id: string;
@@ -26,8 +26,8 @@ export async function activeUsers(): Promise<UserRow[]> {
 }
 
 /** События, о которых может пойти речь: от «уже идут» до выходных (+3 суток) */
-export function upcomingEvents(now = new Date()): Promise<SportEvent[]> {
-  return listEvents(new Date(now.getTime() - 6 * 3600_000), new Date(now.getTime() + 4 * 24 * 3600_000));
+export function upcomingEvents(now = new Date(), lang: "ru" | "en" = "ru"): Promise<SportEvent[]> {
+  return listEvents(new Date(now.getTime() - 6 * 3600_000), new Date(now.getTime() + 4 * 24 * 3600_000), lang);
 }
 
 export async function markBlocked(userId: number | string) {
@@ -35,21 +35,22 @@ export async function markBlocked(userId: number | string) {
 }
 
 /** Кнопка «Открыть» — расписание или конкретный матч в мини-приложении */
-export async function openButtons(eventId?: string): Promise<InlineButton[][] | undefined> {
+export async function openButtons(eventId?: string, lang: "ru" | "en" = "ru"): Promise<InlineButton[][] | undefined> {
   const base = await appUrl();
   if (!base) return undefined;
   const url = eventId ? `${base}/event/${encodeURIComponent(eventId)}` : base;
-  return [[{ text: eventId ? "Открыть матч" : "Открыть расписание", web_app: { url } }]];
+  const text = lang === "en" ? (eventId ? "Open event" : "Open schedule") : eventId ? "Открыть матч" : "Открыть расписание";
+  return [[{ text, web_app: { url } }]];
 }
 
-async function deliver(userId: number, n: Planned): Promise<"sent" | "dup" | "blocked" | "failed"> {
+async function deliver(userId: number, n: Planned, lang: "ru" | "en"): Promise<"sent" | "dup" | "blocked" | "failed"> {
   const { rowCount } = await db().query(
     "INSERT INTO notifications (user_id, kind, key) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
     [userId, n.kind, n.key],
   );
   if (!rowCount) return "dup";
   try {
-    await sendMessage(userId, n.html, await openButtons(n.eventId));
+    await sendMessage(userId, n.html, await openButtons(n.eventId, lang));
     return "sent";
   } catch (err) {
     if (err instanceof TelegramError && err.forbidden) {
@@ -75,18 +76,23 @@ export async function notifyTick(now = new Date()): Promise<TickStats> {
   const users = await activeUsers();
   stats.users = users.length;
   if (!users.length) return stats;
-  const events = await upcomingEvents(now);
+  // События на каждом нужном языке — загружаем один раз за проход
+  const byLang = new Map<string, Promise<SportEvent[]>>();
+  const eventsIn = (lang: "ru" | "en") => {
+    if (!byLang.has(lang)) byLang.set(lang, upcomingEvents(now, lang));
+    return byLang.get(lang)!;
+  };
   for (const u of users) {
     const id = Number(u.telegram_id);
     let planned: Planned[];
     try {
-      planned = planNotifications(u.profile, events, now);
+      planned = planNotifications(u.profile, await eventsIn(langOf(u.profile)), now);
     } catch (err) {
       console.error(`[notify] профиль пользователя ${id} не разобран:`, err instanceof Error ? err.message : err);
       continue;
     }
     for (const n of planned) {
-      const r = await deliver(id, n);
+      const r = await deliver(id, n, langOf(u.profile));
       if (r === "sent") stats.sent++;
       if (r === "failed") stats.failed++;
       if (r === "blocked") {

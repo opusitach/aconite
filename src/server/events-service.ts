@@ -3,7 +3,7 @@ import { getMockEvents } from "@/lib/mock-events";
 import { isValidTimezone } from "@/lib/time";
 import type { SportEvent } from "@/lib/types";
 import { hasDatabase } from "./db";
-import { getEvent as dbGetEvent, listEvents } from "./events-repo";
+import { getEvent as dbGetEvent, listEvents, type Lang } from "./events-repo";
 import { ADAPTERS } from "./sync";
 
 /**
@@ -31,11 +31,11 @@ function mockFor(tz: string, exclude: Set<string>): SportEvent[] {
 }
 
 /** События на окно «вчера … +8 дней»: этого хватает экранам «Сегодня», «Завтра», «Неделя». */
-export async function getEvents(tz: string, now = new Date()): Promise<{ events: SportEvent[]; source: "db" | "mock" }> {
+export async function getEvents(tz: string, now = new Date(), lang: Lang = "ru"): Promise<{ events: SportEvent[]; source: "db" | "mock" }> {
   if (!hasDatabase()) return { events: mockFor(tz, new Set()), source: "mock" };
   try {
     const live = new Set<string>(ADAPTERS.flatMap((a) => a.sports));
-    const fromDb = await listEvents(new Date(now.getTime() - 2 * DAY), new Date(now.getTime() + 9 * DAY));
+    const fromDb = await listEvents(new Date(now.getTime() - 2 * DAY), new Date(now.getTime() + 9 * DAY), lang);
     const events = mockFill() ? [...fromDb, ...mockFor(tz, live)] : fromDb;
     events.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     return { events, source: "db" };
@@ -46,10 +46,10 @@ export async function getEvents(tz: string, now = new Date()): Promise<{ events:
   }
 }
 
-export async function getEventById(id: string, tz: string): Promise<SportEvent | null> {
+export async function getEventById(id: string, tz: string, lang: Lang = "ru"): Promise<SportEvent | null> {
   if (hasDatabase()) {
     try {
-      const e = await dbGetEvent(id);
+      const e = await dbGetEvent(id, lang);
       if (e) return e;
     } catch (err) {
       console.error("[events] БД недоступна:", errText(err));

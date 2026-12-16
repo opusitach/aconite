@@ -4,6 +4,18 @@ import type { SportEvent, SportId } from "@/lib/types";
 export interface NormalizedEvent extends SportEvent {
   externalId: string;
   raw?: unknown;
+  /** Английские названия (основные поля — по-русски) */
+  en?: EventEn;
+}
+
+/** Английский вариант события: только то, что отличается от русского */
+export interface EventEn {
+  title?: string;
+  tournament?: string;
+  shortName?: string;
+  stage?: string;
+  venueCity?: string;
+  participants?: Record<string, { name: string; short?: string }>;
 }
 
 /** Команда для каталога (онбординг, профиль). id совпадает с participants[].id в событиях. */
@@ -22,6 +34,8 @@ export interface NormalizedTeam {
   country?: string;
   /** Для сортировки в каталоге: чем больше, тем выше */
   weight: number;
+  /** Английские названия */
+  en?: { name?: string; short?: string; league?: string };
 }
 
 export interface AdapterResult {

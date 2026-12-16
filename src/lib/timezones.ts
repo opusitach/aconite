@@ -221,29 +221,48 @@ export interface TzEntry {
   offset: number;
 }
 
+/** Английское имя, если оно отличается от идентификатора */
+const CITY_EN: Record<string, string> = {
+  "Asia/Calcutta": "Kolkata",
+  "Asia/Kolkata": "Kolkata",
+  "Asia/Saigon": "Ho Chi Minh City",
+  "Asia/Ho_Chi_Minh": "Ho Chi Minh City",
+  "Asia/Katmandu": "Kathmandu",
+  "Asia/Rangoon": "Yangon",
+  "Europe/Kiev": "Kyiv",
+  "Asia/Shanghai": "Beijing, Shanghai",
+};
+
 /** Город по идентификатору: по-русски из словаря или латиницей («America/Argentina/Buenos_Aires» → «Buenos Aires») */
-export function tzCity(tz: string): string {
-  return CITY_RU[tz] ?? tz.split("/").pop()!.replace(/_/g, " ");
+export function tzCity(tz: string, lang: "ru" | "en" = "ru"): string {
+  if (lang === "ru" && CITY_RU[tz]) return CITY_RU[tz];
+  return CITY_EN[tz] ?? tz.split("/").pop()!.replace(/_/g, " ");
 }
 
-function tzRegion(tz: string, date: Date): string {
+function tzRegion(tz: string, date: Date, lang: "ru" | "en"): string {
   try {
     const name =
-      new Intl.DateTimeFormat("ru", { timeZone: tz, timeZoneName: "longGeneric" })
+      new Intl.DateTimeFormat(lang, { timeZone: tz, timeZoneName: "longGeneric" })
         .formatToParts(date)
         .find((p) => p.type === "timeZoneName")?.value ?? "";
-    return name.replace(/,?\s*стандартное время$/i, "").replace(/\s*стандартное время$/i, "").trim();
+    return name
+      .replace(/,?\s*стандартное время$/i, "")
+      .replace(/\s*стандартное время$/i, "")
+      .replace(/\s+Standard Time$/i, "")
+      .replace(/\s+Time$/i, "")
+      .trim();
   } catch {
     return "";
   }
 }
 
-let cache: { day: string; list: TzEntry[] } | undefined;
+const cache = new Map<string, TzEntry[]>();
 
 /** Все пояса, отсортированные по смещению от UTC, внутри — по городу. Кэш на сутки (смещения меняются с летним временем). */
-export function allTimezones(date = new Date()): TzEntry[] {
-  const day = date.toISOString().slice(0, 10);
-  if (cache?.day === day) return cache.list;
+export function allTimezones(date = new Date(), lang: "ru" | "en" = "ru"): TzEntry[] {
+  const cacheKey = `${date.toISOString().slice(0, 10)}:${lang}`;
+  const cached = cache.get(cacheKey);
+  if (cached) return cached;
   let ids: string[] = FALLBACK;
   try {
     const supported = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone");
@@ -252,13 +271,14 @@ export function allTimezones(date = new Date()): TzEntry[] {
   const list: TzEntry[] = [];
   for (const tz of ids) {
     try {
-      list.push({ tz, city: tzCity(tz), region: tzRegion(tz, date), offset: tzOffsetMinutes(tz, date) });
+      list.push({ tz, city: tzCity(tz, lang), region: tzRegion(tz, date, lang), offset: tzOffsetMinutes(tz, date) });
     } catch {
       // пояс, который движок не знает
     }
   }
   list.sort((a, b) => a.offset - b.offset || a.city.localeCompare(b.city, "ru"));
-  cache = { day, list };
+  cache.clear();
+  cache.set(cacheKey, list);
   return list;
 }
 
@@ -271,9 +291,11 @@ function parseOffset(q: string): number | undefined {
 }
 
 /** Поиск по русскому и латинскому названию города, идентификатору, региону и смещению («+3», «UTC+5:30») */
-export function searchTimezones(query: string, date = new Date()): TzEntry[] {
+export function searchTimezones(query: string, date = new Date(), lang: "ru" | "en" = "ru"): TzEntry[] {
   const q = query.trim().toLowerCase();
-  const all = allTimezones(date);
+  const all = allTimezones(date, lang);
+  // Русские названия ищем и в английском интерфейсе — люди пишут как привыкли
+  const ruCity = (tz: string) => (lang === "en" ? tzCity(tz, "ru").toLowerCase() : "");
   if (!q) return all;
   const offset = parseOffset(q);
   if (offset !== undefined) return all.filter((t) => t.offset === offset);
@@ -282,7 +304,8 @@ export function searchTimezones(query: string, date = new Date()): TzEntry[] {
   for (const t of all) {
     const latin = t.tz.split("/").pop()!.replace(/_/g, " ").toLowerCase();
     const city = t.city.toLowerCase();
-    if (city.startsWith(q) || latin.startsWith(q)) starts.push(t);
+    const ru = ruCity(t.tz);
+    if (city.startsWith(q) || latin.startsWith(q) || (ru && ru.startsWith(q))) starts.push(t);
     else if (city.includes(q) || latin.includes(q) || t.tz.toLowerCase().includes(q) || t.region.toLowerCase().includes(q))
       contains.push(t);
   }

@@ -6,9 +6,10 @@ import type { Profile } from "@/lib/types";
 import type { TelegramUser } from "@/lib/telegram";
 import { dayKey } from "@/lib/time";
 import { db } from "../db";
+import { detectLang, type Lang } from "@/lib/i18n";
 import { tg, sendMessage, escapeHtml } from "../telegram-bot";
 import { touchUser } from "../users-repo";
-import { digestText } from "./plan";
+import { digestText, langOf } from "./plan";
 import { openButtons, upcomingEvents } from "./run";
 
 interface Update {
@@ -16,21 +17,51 @@ interface Update {
   message?: { chat: { id: number; type: string }; from?: TelegramUser; text?: string };
 }
 
-const COMMANDS = [
-  { command: "today", description: "Что сегодня" },
-  { command: "start", description: "Открыть расписание" },
-  { command: "help", description: "Что умеет бот" },
-];
+const COMMANDS: Record<Lang, { command: string; description: string }[]> = {
+  ru: [
+    { command: "today", description: "Что сегодня" },
+    { command: "start", description: "Открыть расписание" },
+    { command: "help", description: "Что умеет бот" },
+  ],
+  en: [
+    { command: "today", description: "What's on today" },
+    { command: "start", description: "Open the schedule" },
+    { command: "help", description: "What the bot can do" },
+  ],
+};
 
-const HELP = [
-  "Я присылаю расписание твоих команд и турниров:",
-  "• <b>дайджест</b> — каждое утро, что сегодня;",
-  "• <b>напоминания</b> — перед матчами выбранных команд и сессиями F1;",
-  "• <b>анонс выходных</b> — в пятницу вечером.",
-  "",
-  "Время, команды и уведомления настраиваются в приложении — кнопка «Расписание» внизу.",
-  "/today — что сегодня.",
-].join("\n");
+const TEXT = {
+  ru: {
+    help: [
+      "Я присылаю расписание твоих команд и турниров:",
+      "• <b>дайджест</b> — каждое утро, что сегодня;",
+      "• <b>напоминания</b> — перед матчами выбранных команд и сессиями F1;",
+      "• <b>анонс выходных</b> — в пятницу вечером.",
+      "",
+      "Время, команды, уведомления и язык настраиваются в приложении — кнопка «Расписание» внизу.",
+      "/today — что сегодня.",
+    ].join("\n"),
+    hello: (name: string) => `Привет${name ? `, ${name}` : ""}! Это <b>Aconite</b> — расписание футбола, F1, CS2 и Dota 2 в твоём часовом поясе.`,
+    setupFirst: "Сначала открой приложение и выбери дисциплины и команды.",
+    nothingToday: "Сегодня по твоим командам и турнирам больше ничего нет.",
+    unknown: "Не знаю такой команды. /help — что я умею.",
+  },
+  en: {
+    help: [
+      "I send the schedule of your teams and tournaments:",
+      "• <b>digest</b> — every morning, what's on today;",
+      "• <b>reminders</b> — before your teams' matches and F1 sessions;",
+      "• <b>weekend preview</b> — on Friday evening.",
+      "",
+      "Time zone, teams, notifications and language are set in the app — the “Schedule” button below.",
+      "/today — what's on today.",
+    ].join("\n"),
+    hello: (name: string) => `Hi${name ? `, ${name}` : ""}! This is <b>Aconite</b> — football, F1, CS2 and Dota 2 schedule in your time zone.`,
+    setupFirst: "Open the app first and pick your sports and teams.",
+    nothingToday: "Nothing else today for your teams and tournaments.",
+    unknown: "I don't know that command. /help — what I can do.",
+  },
+};
 
 async function profileOf(userId: number): Promise<Profile | null> {
   const { rows } = await db().query<{ profile: Profile | null }>("SELECT profile FROM users WHERE telegram_id = $1", [userId]);
@@ -42,38 +73,38 @@ async function handle(u: Update) {
   if (!msg?.text || !msg.from || msg.chat.type !== "private") return;
   const cmd = msg.text.trim().split(/\s+/)[0].replace(/@\w+$/, "").toLowerCase();
   const chat = msg.chat.id;
+  const profile = cmd.startsWith("/") ? await profileOf(msg.from.id) : null;
+  // Язык из профиля, а до онбординга — язык Telegram
+  const lang: Lang = profile?.lang ? langOf(profile) : detectLang(msg.from.language_code);
+  const t = TEXT[lang];
+  const buttons = () => openButtons(undefined, lang);
 
   if (cmd === "/start") {
     await touchUser(msg.from);
     // Снова запустил бота — снова можно писать
     await db().query("UPDATE users SET blocked_at = NULL WHERE telegram_id = $1", [msg.from.id]);
     const name = escapeHtml(msg.from.first_name || "");
-    await sendMessage(
-      chat,
-      `Привет${name ? `, ${name}` : ""}! Это <b>Aconite</b> — расписание футбола, F1, CS2 и Dota 2 в твоём часовом поясе.\n\n${HELP}`,
-      await openButtons(),
-    );
+    await sendMessage(chat, `${t.hello(name)}\n\n${t.help}`, await buttons());
     return;
   }
 
   if (cmd === "/today") {
-    const profile = await profileOf(msg.from.id);
     if (!profile?.onboarded) {
-      await sendMessage(chat, "Сначала открой приложение и выбери дисциплины и команды.", await openButtons());
+      await sendMessage(chat, t.setupFirst, await buttons());
       return;
     }
     const now = new Date();
-    const html = digestText(profile, await upcomingEvents(now), dayKey(now, profile.tz), now);
-    await sendMessage(chat, html ?? "Сегодня по твоим командам и турнирам больше ничего нет.", await openButtons());
+    const html = digestText(profile, await upcomingEvents(now, lang), dayKey(now, profile.tz), now);
+    await sendMessage(chat, html ?? t.nothingToday, await buttons());
     return;
   }
 
   if (cmd === "/help") {
-    await sendMessage(chat, HELP, await openButtons());
+    await sendMessage(chat, t.help, await buttons());
     return;
   }
 
-  if (cmd.startsWith("/")) await sendMessage(chat, "Не знаю такой команды. /help — что я умею.");
+  if (cmd.startsWith("/")) await sendMessage(chat, t.unknown);
 }
 
 const OFFSET_KEY = "telegram_offset";
@@ -96,7 +127,9 @@ async function saveOffset(offset: number) {
  * Ошибки не роняют цикл: пауза и повтор.
  */
 export async function runBot(alive: () => boolean, log: (s: string) => void) {
-  await tg("setMyCommands", { commands: COMMANDS }).catch(() => {});
+  // Русский — по умолчанию, английский — для тех, у кого Telegram на английском
+  await tg("setMyCommands", { commands: COMMANDS.ru }).catch(() => {});
+  await tg("setMyCommands", { commands: COMMANDS.en, language_code: "en" }).catch(() => {});
   // Если когда-то ставился webhook, getUpdates с ним не работает
   await tg("deleteWebhook").catch(() => {});
   // Telegram подтверждает сообщения только следующим getUpdates. Если планировщик остановили

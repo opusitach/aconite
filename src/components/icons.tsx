@@ -30,14 +30,36 @@ export const IconCalendar = (p: P) => (
 export const IconEdit = (p: P) => <S {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></S>;
 export const IconMessage = (p: P) => <S {...p}><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" /></S>;
 
+/** Оригинальные логотипы дисциплин (public/sports). Источники — в public/sports/SOURCES.md */
+const LOGOS: Partial<Record<SportId, string>> = {
+  football: "/sports/football.svg",
+  f1: "/sports/f1.svg",
+  cs2: "/sports/cs2.png",
+  dota2: "/sports/dota2.png",
+};
+
+/** Эмблема Dota 2 у Valve белая — как в иконке игры, кладём её на фирменный красный квадрат */
+const LOGO_PLATE: Partial<Record<SportId, string>> = { dota2: "#a8261b" };
+
 export function SportIcon({ sport, size = 22 }: { sport: SportId; size?: number }) {
+  const logo = LOGOS[sport];
+  if (logo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    const plate = LOGO_PLATE[sport];
+    return (
+      <img
+        className="sport-logo"
+        src={logo}
+        width={size}
+        height={size}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        style={plate ? { background: plate, borderRadius: "22%", padding: Math.round(size * 0.14) } : undefined}
+      />
+    );
+  }
   switch (sport) {
-    case "football":
-      return <S size={size}><circle cx="12" cy="12" r="9" /><path d="M12 7l4 3-1.5 4.5h-5L8 10z" /></S>;
-    case "f1":
-      return <S size={size}><path d="M5 21V4" /><path d="M5 4h13l-2.5 4.5L18 13H5" /></S>;
-    case "cs2":
-      return <S size={size}><circle cx="12" cy="12" r="7" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></S>;
     case "basketball":
       return <S size={size}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8" /></S>;
     case "hockey":

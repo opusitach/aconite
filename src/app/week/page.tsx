@@ -2,7 +2,7 @@
 
 import { useApp } from "@/lib/store";
 import { cityForTz } from "@/lib/catalog";
-import { addDays, dayKey, formatDayMonth, formatDayShort, offsetLabel, pluralRu } from "@/lib/time";
+import { addDays, dayKey, formatDayMonth, formatDayShort, offsetLabel } from "@/lib/time";
 import { Avatar, Counter, Guard, Tabs, TzButton } from "@/components/ui";
 import { CompactRow, Skeleton } from "@/components/event-rows";
 import type { SportEvent } from "@/lib/types";
@@ -10,7 +10,7 @@ import type { SportEvent } from "@/lib/types";
 type Block = { kind: "day"; key: string; events: SportEvent[] } | { kind: "empty"; from: string; to: string };
 
 function Week() {
-  const { profile, myEvents, eventsLoading, now } = useApp();
+  const { profile, myEvents, eventsLoading, now, m, lang } = useApp();
   const today = dayKey(now, profile.tz);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const byDay = new Map(days.map((d) => [d, [] as SportEvent[]]));
@@ -30,13 +30,13 @@ function Week() {
   const [, m1, d1] = days[0].split("-");
   const [, m2, d2] = days[6].split("-");
   const range = `${+d1}–${+d2}.${m2}`;
-  const rangeLong = m1 === m2 ? `${+d1}–${formatDayMonth(days[6])}` : `${formatDayMonth(days[0])} – ${formatDayMonth(days[6])}`;
+  const rangeLong = m1 === m2 ? `${+d1}–${formatDayMonth(days[6], lang)}` : `${formatDayMonth(days[0], lang)} – ${formatDayMonth(days[6], lang)}`;
 
   return (
     <main className="screen">
       <div className="topbar">
         <Counter
-          main={`${total} ${pluralRu(total, "СОБЫТИЕ", "СОБЫТИЯ", "СОБЫТИЙ")}`}
+          main={m.events(total)}
           rest={range}
           states={days.map((d) => byDay.get(d)!.length > 0)}
         />
@@ -47,9 +47,9 @@ function Week() {
       </div>
 
       <div className="hero">
-        <h1 className="h1">Неделя</h1>
+        <h1 className="h1">{m.week.title}</h1>
         <p className="sub">
-          {rangeLong} · {cityForTz(profile.tz)}, {offsetLabel(profile.tz, now)}
+          {rangeLong} · {cityForTz(profile.tz, lang)}, {offsetLabel(profile.tz, now)}
         </p>
       </div>
 
@@ -63,8 +63,8 @@ function Week() {
             b.kind === "day" ? (
               <section key={b.key} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <h2 className={`day-h${b.key === today ? " today" : ""}`}>
-                  {formatDayShort(b.key)}
-                  {b.key === today ? " · СЕГОДНЯ" : b.key === days[1] ? " · ЗАВТРА" : ""}
+                  {formatDayShort(b.key, lang)}
+                  {b.key === today ? m.week.todayMark : b.key === days[1] ? m.week.tomorrowMark : ""}
                 </h2>
                 {b.events.map((e) => (
                   <CompactRow key={e.id} e={e} />
@@ -73,10 +73,10 @@ function Week() {
             ) : (
               <p key={b.from} className="day-empty">
                 <span>
-                  {formatDayShort(b.from)}
-                  {b.to !== b.from && ` – ${formatDayShort(b.to)}`}
+                  {formatDayShort(b.from, lang)}
+                  {b.to !== b.from && ` – ${formatDayShort(b.to, lang)}`}
                 </span>
-                <span>НЕТ СОБЫТИЙ</span>
+                <span>{m.week.none}</span>
               </p>
             ),
           )

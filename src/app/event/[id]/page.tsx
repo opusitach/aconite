@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useApp } from "@/lib/store";
-import { cityForTz, REMINDER_LEADS, sportById } from "@/lib/catalog";
+import { cityForTz, REMINDER_LEADS } from "@/lib/catalog";
 import { eventStatus, eventSubtitle } from "@/lib/events";
 import { dayKey, formatDayLong, formatDuration, formatTime, offsetLabel } from "@/lib/time";
 import { getWebApp, haptic } from "@/lib/telegram";
@@ -11,22 +11,14 @@ import { useReminder } from "@/components/event-rows";
 import { IconCalendar } from "@/components/icons";
 import type { SportEvent } from "@/lib/types";
 
-const STATUS: Record<string, string> = {
-  scheduled: "по расписанию",
-  live: "идёт сейчас",
-  finished: "завершено",
-  postponed: "перенесено",
-  cancelled: "отменено",
-};
-
 function EventView({ e }: { e: SportEvent }) {
-  const { profile, update, now } = useApp();
+  const { profile, update, now, m, lang } = useApp();
   const lead = useReminder(e);
   const start = new Date(e.startsAt);
   const status = eventStatus(e, now);
-  const sport = sportById(e.sport);
+  const sportName = m.sports[e.sport].name;
   const countdown =
-    status === "scheduled" ? `ЧЕРЕЗ ${formatDuration(start.getTime() - now.getTime())}` : status === "live" ? "В ЭФИРЕ" : "ЗАВЕРШЕНО";
+    status === "scheduled" ? m.event.in(formatDuration(start.getTime() - now.getTime(), lang)) : status === "live" ? m.event.onAir : m.event.finished;
 
   const setLead = (id: (typeof REMINDER_LEADS)[number]["id"]) => {
     haptic();
@@ -34,7 +26,7 @@ function EventView({ e }: { e: SportEvent }) {
   };
 
   const downloadIcs = () => {
-    const url = `${location.origin}/api/events/${e.id}/ics?tz=${encodeURIComponent(profile.tz)}`;
+    const url = `${location.origin}/api/events/${e.id}/ics?tz=${encodeURIComponent(profile.tz)}&lang=${lang}`;
     const wa = getWebApp();
     if (wa?.downloadFile && wa.isVersionAtLeast("8.0")) wa.downloadFile({ url, file_name: `${e.id}.ics` });
     else if (wa) wa.openLink(url);
@@ -46,7 +38,7 @@ function EventView({ e }: { e: SportEvent }) {
       <div className="topbar">
         <BackButton />
         <span className="label">
-          {sport.name} · {eventSubtitle(e)}
+          {sportName} · {eventSubtitle(e)}
         </span>
       </div>
 
@@ -76,35 +68,35 @@ function EventView({ e }: { e: SportEvent }) {
           </h1>
         )}
         <p className="event-date">
-          {formatDayLong(dayKey(start, profile.tz))} · {STATUS[status]}
+          {formatDayLong(dayKey(start, profile.tz), lang)} · {m.event.status[status]}
         </p>
       </div>
 
       <div className="list">
-        <div className="kv"><span>Турнир</span><span>{eventSubtitle(e)}</span></div>
+        <div className="kv"><span>{m.event.tournament}</span><span>{eventSubtitle(e)}</span></div>
         <div className="kv">
-          <span>Начало у тебя</span>
-          <span>{formatTime(start, profile.tz)} · {cityForTz(profile.tz)}, {offsetLabel(profile.tz, start)}</span>
+          <span>{m.event.startYou}</span>
+          <span>{formatTime(start, profile.tz)} · {cityForTz(profile.tz, lang)}, {offsetLabel(profile.tz, start)}</span>
         </div>
         {e.venue.city && e.venue.tz !== profile.tz && (
           <div className="kv">
-            <span>Местное время</span>
+            <span>{m.event.local}</span>
             <span>{formatTime(start, e.venue.tz)} · {e.venue.city}, {offsetLabel(e.venue.tz, start)}</span>
           </div>
         )}
         {e.participants.length > 0 && (
-          <div className="kv"><span>Участники</span><span>{e.participants.map((p) => p.name).join(", ")}</span></div>
+          <div className="kv"><span>{m.event.participants}</span><span>{e.participants.map((p) => p.name).join(", ")}</span></div>
         )}
-        <div className="kv"><span>Источник</span><span>{e.source}</span></div>
+        <div className="kv"><span>{m.event.source}</span><span>{e.source}</span></div>
       </div>
 
       {status === "scheduled" && (
         <div className="section">
-          <span className="label">Напомнить в Telegram</span>
+          <span className="label">{m.event.remindTg}</span>
           <div className="chips">
             {REMINDER_LEADS.map((r) => (
               <button key={r.id} type="button" className="chip" aria-pressed={lead === r.id} onClick={() => setLead(r.id)}>
-                {r.id === "morning" && e.participants.length === 0 ? "Утром в день гонки" : r.label}
+                {r.id === "morning" && e.participants.length === 0 ? m.morningRace : m.leadLabel[r.id]}
               </button>
             ))}
           </div>
@@ -113,7 +105,7 @@ function EventView({ e }: { e: SportEvent }) {
 
       <div className="bottom">
         <button type="button" className="btn-outline" onClick={downloadIcs}>
-          <IconCalendar /> ДОБАВИТЬ В КАЛЕНДАРЬ · .ICS
+          <IconCalendar /> {m.event.ics}
         </button>
       </div>
     </main>
@@ -122,14 +114,14 @@ function EventView({ e }: { e: SportEvent }) {
 
 function EventPage() {
   const { id } = useParams<{ id: string }>();
-  const { events, eventsLoading } = useApp();
+  const { events, eventsLoading, m } = useApp();
   const e = events.find((x) => x.id === id);
   if (eventsLoading) return <main className="screen"><div className="skeleton" style={{ height: 220 }} /></main>;
   if (!e)
     return (
       <main className="screen">
         <div className="topbar"><BackButton href="/" /></div>
-        <div className="empty"><b>Событие не найдено</b><span className="sub">Возможно, его перенесли или удалили.</span></div>
+        <div className="empty"><b>{m.event.notFound}</b><span className="sub">{m.event.notFoundSub}</span></div>
       </main>
     );
   return <EventView e={e} />;

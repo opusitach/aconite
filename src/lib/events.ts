@@ -1,4 +1,5 @@
 import { sportById } from "./catalog";
+import { messages, type Lang } from "./i18n";
 import type { EventStatus, Profile, SportEvent } from "./types";
 
 export function eventStart(e: SportEvent): Date {
@@ -29,6 +30,12 @@ export function eventSubtitle(e: SportEvent): string {
 }
 
 const FOOTBALL_TAGS: Record<string, string> = {
+  "Premier League": "EPL",
+  LaLiga: "LALIGA",
+  Bundesliga: "BUNDESLIGA",
+  "Serie A": "SERIE A",
+  "Ligue 1": "LIGUE 1",
+  "Champions League": "UCL",
   РПЛ: "РПЛ",
   АПЛ: "АПЛ",
   "Ла Лига": "ЛА ЛИГА",
@@ -38,11 +45,11 @@ const FOOTBALL_TAGS: Record<string, string> = {
   "Лига чемпионов": "ЛЧ",
 };
 
-export function sportTag(e: SportEvent): string {
+export function sportTag(e: SportEvent, lang: Lang = "ru"): string {
   if (e.sport === "football") {
     const tag = FOOTBALL_TAGS[e.tournament];
     if (tag) return tag;
     if (e.tournament.startsWith("Кубок")) return "КУБОК";
   }
-  return sportById(e.sport).tag;
+  return messages(lang).sports[e.sport]?.tag ?? sportById(e.sport).tag;
 }

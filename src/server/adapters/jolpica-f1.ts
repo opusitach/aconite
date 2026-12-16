@@ -1,4 +1,4 @@
-import { CIRCUITS, SESSIONS, gpNames } from "./f1-names";
+import { CIRCUITS, SESSIONS, gpNames, gpNamesEn } from "./f1-names";
 import { fetchJson, type Adapter, type NormalizedEvent } from "./types";
 
 /**
@@ -43,6 +43,7 @@ export function raceToEvents(race: JolpicaRace): NormalizedEvent[] {
   const { circuitId, Location } = race.Circuit;
   const [tz, city] = CIRCUITS[circuitId] ?? ["UTC", Location.locality];
   const { tournament, shortName } = gpNames(race.raceName, CIRCUITS[circuitId]?.[1]);
+  const en = gpNamesEn(race.raceName, Location.locality);
   const round = race.round.padStart(2, "0");
   const raceSession: Session = { date: race.date, time: race.time };
 
@@ -66,6 +67,7 @@ export function raceToEvents(race: JolpicaRace): NormalizedEvent[] {
       durationMin: s.durationMin,
       source: "Jolpica-F1",
       venue: { city, tz },
+      en: { title: s.en, tournament: en.tournament, shortName: en.shortName, venueCity: Location.locality },
       ...("segments" in s ? { segments: [...s.segments] } : {}),
       raw: s.key === "Race" ? { ...race } : undefined,
     });

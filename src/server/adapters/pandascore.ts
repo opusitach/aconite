@@ -1,5 +1,5 @@
 import type { SportId } from "@/lib/types";
-import { TBD, esportsStage, esportsTournament } from "./esports-names";
+import { TBD, TBD_EN, esportsStage, esportsStageEn, esportsTournament, esportsTournamentEn } from "./esports-names";
 import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
 
 /**
@@ -141,13 +141,16 @@ export const pandaScore: Adapter = {
         if (!isTop(m) && !opps.some((o) => topIds.has(o.id))) continue;
 
         const names = opps.map((o) => o.name);
+        const namesEn = [...names];
         while (names.length < 2) names.push(TBD);
+        while (namesEn.length < 2) namesEn.push(TBD_EN);
+        const serie = m.serie?.full_name || m.serie?.name || undefined;
         events.push({
           id: `ps-${m.id}`,
           externalId: String(m.id),
           sport: game.sport,
           title: `${names[0]} — ${names[1]}`,
-          tournament: esportsTournament(m.league?.name, m.serie?.full_name || m.serie?.name || undefined) || game.label,
+          tournament: esportsTournament(m.league?.name, serie) || game.label,
           stage: esportsStage(m.tournament?.name, m.name, bestOf(m)),
           participants: opps.map((o) => ({ id: teamId(o.id), name: o.name, short: shortOf(o), ...(o.image_url ? { logo: o.image_url } : {}) })),
           startsAt: new Date(begin).toISOString(),
@@ -155,6 +158,12 @@ export const pandaScore: Adapter = {
           status: statusOf(m.status),
           source: "PandaScore",
           venue: { city: "", tz: "UTC" }, // онлайн или площадка неизвестна — «местное время» не показываем
+          // Названия команд и так латиницей — переводим только подписи турнира и этапа
+          en: {
+            title: `${namesEn[0]} — ${namesEn[1]}`,
+            tournament: esportsTournamentEn(m.league?.name, serie) || game.label,
+            stage: esportsStageEn(m.tournament?.name, m.name, bestOf(m)),
+          },
           raw: m,
         });
       }

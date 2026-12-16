@@ -37,6 +37,8 @@ input { font: inherit; }
   flex-direction: column;
   gap: 16px;
   overflow-x: hidden;
+  /* clip, а не hidden: hidden делает .screen контейнером прокрутки, и sticky перестаёт липнуть к экрану */
+  overflow-x: clip;
 }
 .screen > * { position: relative; }
 .grid-deco {
@@ -145,6 +147,9 @@ input { font: inherit; }
 .logos { display: flex; flex-shrink: 0; }
 .logos .logo { border: 2px solid var(--card); }
 .logos .logo + .logo { margin-left: -10px; }
+/* Оригинальные логотипы — в своих цветах, на светлом круге */
+.sport-logo { display: block; box-sizing: border-box; object-fit: contain; flex-shrink: 0; }
+.sport-badge:has(.sport-logo) { background: #fff !important; box-shadow: inset 0 0 0 1px var(--line); }
 .sport-badge { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* list card with dividers */
@@ -188,6 +193,15 @@ input { font: inherit; }
 }
 .pill.add { background: transparent; color: var(--ink); border: 1.5px dashed var(--muted-2); font-family: var(--f-body); letter-spacing: 0; gap: 6px; }
 .bottom { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+/* Кнопка шага онбординга всегда видна: сохранить можно из середины длинного списка */
+.screen > .bottom.sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: auto -20px calc(-24px - env(safe-area-inset-bottom));
+  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 20px);
+}
 
 /* switch */
 .switch { width: 56px; height: 44px; flex-shrink: 0; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }

@@ -85,35 +85,41 @@ export function formatTime(date: Date, tz: string): string {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** «Суббота, 14 марта» */
-export function formatDayLong(key: string): string {
+type Lang = "ru" | "en";
+const LOCALE: Record<Lang, string> = { ru: "ru-RU", en: "en-GB" };
+
+/** «Суббота, 14 марта» / «Saturday, 14 March» */
+export function formatDayLong(key: string, lang: Lang = "ru"): string {
   const d = keyToDate(key);
-  const wd = new Intl.DateTimeFormat("ru-RU", { weekday: "long", timeZone: "UTC" }).format(d);
-  const dm = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" }).format(d);
-  return `${cap(wd)}, ${dm}`;
+  const wd = new Intl.DateTimeFormat(LOCALE[lang], { weekday: "long", timeZone: "UTC" }).format(d);
+  return `${cap(wd)}, ${formatDayMonth(key, lang)}`;
 }
 
-/** «14 марта» */
-export function formatDayMonth(key: string): string {
-  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" }).format(
+/** «14 марта» / «14 March» */
+export function formatDayMonth(key: string, lang: Lang = "ru"): string {
+  return new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "long", timeZone: "UTC" }).format(
     keyToDate(key),
   );
 }
 
-/** «в среду, 18 марта» */
-export function formatDayWithPreposition(key: string): string {
-  const wd = new Intl.DateTimeFormat("ru-RU", { weekday: "long", timeZone: "UTC" }).format(keyToDate(key));
+/** «в среду, 18 марта» / «on Wednesday, 18 March» */
+export function formatDayWithPreposition(key: string, lang: Lang = "ru"): string {
+  const wd = new Intl.DateTimeFormat(LOCALE[lang], { weekday: "long", timeZone: "UTC" }).format(keyToDate(key));
+  if (lang === "en") return `on ${wd}, ${formatDayMonth(key, lang)}`;
   const acc: Record<string, string> = { среда: "среду", пятница: "пятницу", суббота: "субботу" };
   const prep = wd === "вторник" ? "во" : "в";
   return `${prep} ${acc[wd] ?? wd}, ${formatDayMonth(key)}`;
 }
 
-const WD_SHORT = ["ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ"];
+const WD_SHORT: Record<Lang, string[]> = {
+  ru: ["ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ"],
+  en: ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
+};
 
-/** «СБ 14» */
-export function formatDayShort(key: string): string {
+/** «СБ 14» / «SAT 14» */
+export function formatDayShort(key: string, lang: Lang = "ru"): string {
   const d = keyToDate(key);
-  return `${WD_SHORT[d.getUTCDay()]} ${d.getUTCDate()}`;
+  return `${WD_SHORT[lang][d.getUTCDay()]} ${d.getUTCDate()}`;
 }
 
 export function isWeekend(key: string): boolean {
@@ -121,15 +127,21 @@ export function isWeekend(key: string): boolean {
   return wd === 0 || wd === 6;
 }
 
-/** «4 Ч 10 МИН» */
-export function formatDuration(ms: number): string {
+const DUR: Record<Lang, { d: string; h: string; m: string }> = {
+  ru: { d: "Д", h: "Ч", m: "МИН" },
+  en: { d: "D", h: "H", m: "MIN" },
+};
+
+/** «4 Ч 10 МИН» / «4 H 10 MIN» */
+export function formatDuration(ms: number, lang: Lang = "ru"): string {
+  const u = DUR[lang];
   const totalMin = Math.max(0, Math.round(ms / 60000));
   const d = Math.floor(totalMin / 1440);
   const h = Math.floor((totalMin % 1440) / 60);
   const m = totalMin % 60;
-  if (d > 0) return `${d} Д ${h} Ч`;
-  if (h > 0) return m ? `${h} Ч ${m} МИН` : `${h} Ч`;
-  return `${m} МИН`;
+  if (d > 0) return `${d} ${u.d} ${h} ${u.h}`;
+  if (h > 0) return m ? `${h} ${u.h} ${m} ${u.m}` : `${h} ${u.h}`;
+  return `${m} ${u.m}`;
 }
 
 export function detectTimezone(): string {

@@ -1,11 +1,12 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Profile, SportEvent } from "./types";
+import type { Profile, SportEvent, Team } from "./types";
 import { detectTimezone } from "./time";
 import { getWebApp, type TelegramUser } from "./telegram";
 import { matchesProfile } from "./events";
 import { isAvailable } from "./catalog";
+import { detectLang, isLang, messages, type Lang, type Messages } from "./i18n";
 
 const STORAGE_KEY = "aconite.profile.v1";
 /** Сколько ждать профиль с сервера при открытии в Telegram, прежде чем показать локальный */
@@ -19,6 +20,8 @@ function normalizeProfile(saved: Partial<Profile>): Profile {
   if (!saved.teamCache) Object.assign(saved, { teams: [], teamCache: {} });
   // Дисциплины, ставшие недоступными (например, баскетбол), из профиля убираем
   if (saved.sports) saved.sports = saved.sports.filter(isAvailable);
+  // Профили до появления английского: язык по устройству
+  if (!isLang(saved.lang)) saved.lang = deviceLang();
   return { ...defaultProfile(), ...saved };
 }
 
@@ -48,9 +51,16 @@ function putServerProfile(initData: string, profile: Profile, keepalive = false)
 }
 
 /** Профиль по умолчанию: футбол, F1 и CS2 без выбранных команд (показываются все матчи дисциплины). */
+/** Язык устройства: Telegram, иначе браузер */
+function deviceLang(): Lang {
+  const tgLang = getWebApp()?.initDataUnsafe.user?.language_code;
+  return detectLang(tgLang ?? (typeof navigator !== "undefined" ? navigator.language : "ru"));
+}
+
 export function defaultProfile(): Profile {
   return {
     onboarded: false,
+    lang: deviceLang(),
     tz: detectTimezone(),
     tzAuto: true,
     sports: ["football", "f1", "cs2"],
@@ -71,6 +81,9 @@ interface Ctx {
   reset: () => void;
   user?: TelegramUser;
   inTelegram: boolean;
+  /** Язык интерфейса и тексты на нём */
+  lang: Lang;
+  m: Messages;
   /** Где хранится профиль: в Telegram-аккаунте (на сервере) или только в этом браузере */
   profileStore: "server" | "local";
   events: SportEvent[];
@@ -175,7 +188,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     let alive = true;
     setEventsLoading(true);
-    fetch(`/api/events?tz=${encodeURIComponent(profile.tz)}`)
+    fetch(`/api/events?tz=${encodeURIComponent(profile.tz)}&lang=${profile.lang}`)
       .then((r) => r.json())
       .then((data: { events: SportEvent[] }) => alive && setEvents(data.events))
       .catch(() => alive && setEvents([]))
@@ -183,7 +196,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [ready, profile.tz]);
+  }, [ready, profile.tz, profile.lang]);
+
+  useEffect(() => {
+    document.documentElement.lang = profile.lang;
+  }, [profile.lang]);
+
+  // Названия выбранных команд хранятся в профиле (teamCache) — при смене языка обновляем их
+  const teamsLangRef = useRef<string>("");
+  useEffect(() => {
+    if (!ready) return;
+    const ids = Object.keys(profile.teamCache);
+    const key = `${profile.lang}:${ids.sort().join(",")}`;
+    if (!ids.length || teamsLangRef.current === key) return;
+    teamsLangRef.current = key;
+    fetch(`/api/teams?ids=${ids.map(encodeURIComponent).join(",")}&lang=${profile.lang}`)
+      .then((r) => r.json())
+      .then((d: { teams: Team[] }) => {
+        if (!d.teams?.length) return;
+        setProfile((p) => {
+          const teamCache = { ...p.teamCache };
+          for (const t of d.teams) if (teamCache[t.id]) teamCache[t.id] = { ...teamCache[t.id], ...t };
+          return { ...p, teamCache };
+        });
+      })
+      .catch(() => {});
+  }, [ready, profile.lang, profile.teamCache]);
 
   const update = useCallback<Ctx["update"]>((patch) => {
     setProfile((p) => ({ ...p, ...(typeof patch === "function" ? patch(p) : patch) }));
@@ -201,7 +239,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [events, profile]);
 
   const value = useMemo(
-    () => ({ ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now }),
+    () => ({
+      ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now,
+      lang: profile.lang, m: messages(profile.lang),
+    }),
     [ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now],
   );
 

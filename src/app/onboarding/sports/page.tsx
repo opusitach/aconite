@@ -2,14 +2,13 @@
 
 import { useApp } from "@/lib/store";
 import { SPORTS } from "@/lib/catalog";
-import { pluralRu } from "@/lib/time";
 import { haptic } from "@/lib/telegram";
 import { StepFooter, StepHeader, WhenReady } from "@/components/onboarding";
 import { IconCheck, SportIcon } from "@/components/icons";
 import type { SportId } from "@/lib/types";
 
 function SportsStep() {
-  const { profile, update } = useApp();
+  const { profile, update, m } = useApp();
   const toggle = (id: SportId) => {
     haptic();
     update((p) => ({ sports: p.sports.includes(id) ? p.sports.filter((s) => s !== id) : [...p.sports, id] }));
@@ -21,8 +20,8 @@ function SportsStep() {
     <main className="screen">
       <StepHeader step={2} />
       <div className="hero">
-        <h1 className="h1 sm">Дисциплины</h1>
-        <p className="sub">Выбери, за чем следишь. Поменять можно в профиле в любой момент.</p>
+        <h1 className="h1 sm">{m.onboarding.sportsTitle}</h1>
+        <p className="sub">{m.onboarding.sportsSub}</p>
       </div>
 
       <div className="tiles">
@@ -40,7 +39,7 @@ function SportsStep() {
               <span className="tile-top">
                 <SportIcon sport={s.id} />
                 {!s.available ? (
-                  <span className="soon">СКОРО</span>
+                  <span className="soon">{m.onboarding.soon}</span>
                 ) : on ? (
                   <span className="check on"><IconCheck size={14} /></span>
                 ) : (
@@ -48,8 +47,8 @@ function SportsStep() {
                 )}
               </span>
               <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <span className="tile-name">{s.name}</span>
-                <span className="tile-hint">{s.hint}</span>
+                <span className="tile-name">{m.sports[s.id].name}</span>
+                <span className="tile-hint">{m.sports[s.id].hint}</span>
               </span>
             </button>
           );
@@ -58,10 +57,8 @@ function SportsStep() {
 
       <StepFooter step={2} disabled={n === 0}>
         <p style={{ margin: 0, display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--muted)" }}>
-          <span>
-            Выбрано: {n} {pluralRu(n, "дисциплина", "дисциплины", "дисциплин")}
-          </span>
-          <span>Ещё {soon} — скоро</span>
+          <span>{m.onboarding.chosen(n)}</span>
+          <span>{m.onboarding.soonMore(soon)}</span>
         </p>
       </StepFooter>
     </main>

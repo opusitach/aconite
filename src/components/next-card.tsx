@@ -1,6 +1,5 @@
 "use client";
 
-import { sportById } from "@/lib/catalog";
 import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { eventSubtitle } from "@/lib/events";
@@ -12,7 +11,7 @@ import { Logo } from "./ui";
 import { useReminder } from "./event-rows";
 
 export function ReminderToggle({ e, variant }: { e: SportEvent; variant: "icon" | "wide" }) {
-  const { update, profile } = useApp();
+  const { update, profile, m } = useApp();
   const lead = useReminder(e);
   const on = lead !== null;
   const toggle = (ev: React.MouseEvent) => {
@@ -23,16 +22,14 @@ export function ReminderToggle({ e, variant }: { e: SportEvent; variant: "icon" 
       eventReminders: { ...p.eventReminders, [e.id]: on ? null : p.reminders.lead },
     }));
   };
-  const leadLabel = { "15m": "ЗА 15 МИН", "1h": "ЗА 1 Ч", "3h": "ЗА 3 Ч", morning: "УТРОМ" }[
-    lead ?? profile.reminders.lead
-  ];
+  const leadLabel = m.leadShort[lead ?? profile.reminders.lead];
   if (variant === "icon")
     return (
       <button
         type="button"
         className="btn-white-outline"
         aria-pressed={on}
-        aria-label={on ? "Напоминание включено" : "Напоминание выключено"}
+        aria-label={on ? m.next.remindOn : m.next.remindOff}
         onClick={toggle}
       >
         {on ? <IconBell /> : <IconBellOff />}
@@ -60,19 +57,19 @@ export function ReminderToggle({ e, variant }: { e: SportEvent; variant: "icon" 
       }}
     >
       {on ? <IconBell /> : <IconBellOff />}
-      {on ? `НАПОМНЮ ${leadLabel}` : "НАПОМНИТЬ"}
+      {on ? m.next.willRemind(leadLabel) : m.next.remind}
     </button>
   );
 }
 
 /** Красная карточка «Далее» */
 export function NextCard({ e }: { e: SportEvent }) {
-  const { profile, now } = useApp();
+  const { profile, now, m, lang } = useApp();
   const start = new Date(e.startsAt);
   return (
     <Link href={`/event/${e.id}`} className="card-accent">
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <span className="kicker sm">ДАЛЕЕ · ЧЕРЕЗ {formatDuration(start.getTime() - now.getTime())}</span>
+        <span className="kicker sm">{m.next.kicker(formatDuration(start.getTime() - now.getTime(), lang))}</span>
         <h2
           style={{
             margin: 0,
@@ -97,7 +94,7 @@ export function NextCard({ e }: { e: SportEvent }) {
           )}
         </h2>
         <span style={{ fontSize: 14 }}>
-          {sportById(e.sport).name} ·{" "}
+          {m.sports[e.sport].name} ·{" "}
           {eventSubtitle(e)}
         </span>
       </div>

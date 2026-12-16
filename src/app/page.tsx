@@ -11,7 +11,7 @@ import { NextCard } from "@/components/next-card";
 import type { SportEvent } from "@/lib/types";
 
 function LiveCard({ e }: { e: SportEvent }) {
-  const { profile, now } = useApp();
+  const { profile, now, m } = useApp();
   const start = new Date(e.startsAt);
   const elapsed = Math.max(0, now.getTime() - start.getTime());
   const elapsedMin = Math.round(elapsed / 60000);
@@ -21,7 +21,7 @@ function LiveCard({ e }: { e: SportEvent }) {
     <Link href={`/event/${e.id}`} className="card-dark">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="kicker">
-          <span className="live-dot" aria-hidden="true" />В ЭФИРЕ
+          <span className="live-dot" aria-hidden="true" />{m.today.onAir}
         </span>
         <span className="num" style={{ fontSize: 22, fontWeight: 500, color: "var(--on-dark-2)" }}>
           {formatTime(start, profile.tz)}
@@ -30,14 +30,14 @@ function LiveCard({ e }: { e: SportEvent }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <h2 className="h2">{e.title}</h2>
         <p style={{ margin: 0, fontSize: 14, color: "var(--on-dark)" }}>
-          {e.sport === "f1" ? `Формула 1 · ${e.shortName ?? e.tournament}` : e.tournament} · идёт {elapsedMin} мин
+          {e.sport === "f1" ? `${m.common.f1} · ${e.shortName ?? e.tournament}` : e.tournament} · {m.today.running(elapsedMin)}
         </p>
       </div>
       {segs.length > 0 && (
         <div className="segments">
           {segs.map((s, i) => (
             <span key={s} className={`segment${i === segIdx ? " on" : i < segIdx ? " done" : ""}`}>
-              {i === segIdx ? `${s} · ИДЁТ` : s}
+              {i === segIdx ? `${s} · ${m.today.segRunning}` : s}
             </span>
           ))}
         </div>
@@ -47,7 +47,7 @@ function LiveCard({ e }: { e: SportEvent }) {
 }
 
 function Today() {
-  const { profile, myEvents, eventsLoading, now } = useApp();
+  const { profile, myEvents, eventsLoading, now, m, lang } = useApp();
   const today = dayKey(now, profile.tz);
   const todays = myEvents.filter((e) => dayKey(new Date(e.startsAt), profile.tz) === today);
 
@@ -70,7 +70,7 @@ function Today() {
       <div className="grid-deco" aria-hidden="true" />
       <div className="topbar">
         <Counter
-          main={todays.length ? `СОБЫТИЕ ${String(idx).padStart(2, "0")}` : "НЕТ СОБЫТИЙ"}
+          main={todays.length ? m.today.event(idx) : m.today.none}
           rest={todays.length ? `/${String(todays.length).padStart(2, "0")}` : undefined}
           total={todays.length}
           on={idx}
@@ -82,9 +82,9 @@ function Today() {
       </div>
 
       <div className="hero">
-        <h1 className="h1">Сегодня</h1>
+        <h1 className="h1">{m.today.title}</h1>
         <p className="sub">
-          {formatDayLong(today)} · {cityForTz(profile.tz)}, {offsetLabel(profile.tz, now)}
+          {formatDayLong(today, lang)} · {cityForTz(profile.tz, lang)}, {offsetLabel(profile.tz, now)}
         </p>
       </div>
 
@@ -94,14 +94,14 @@ function Today() {
         <Skeleton n={3} />
       ) : todays.length === 0 ? (
         <div className="empty">
-          <b>Сегодня тихо</b>
+          <b>{m.today.quiet}</b>
           <span className="sub">
             {upcoming
-              ? `Следующее событие — ${upcoming.title} ${formatDayWithPreposition(dayKey(new Date(upcoming.startsAt), profile.tz))} в ${formatTime(new Date(upcoming.startsAt), profile.tz)}`
-              : "По твоему профилю событий нет. Добавь дисциплины или команды."}
+              ? m.today.nextEvent(upcoming.title, formatDayWithPreposition(dayKey(new Date(upcoming.startsAt), profile.tz), lang), formatTime(new Date(upcoming.startsAt), profile.tz))
+              : m.today.nothing}
           </span>
           <Link href={upcoming ? "/week" : "/profile"} style={{ color: "var(--accent)", fontWeight: 600, fontSize: 14 }}>
-            {upcoming ? "Открыть неделю →" : "В профиль →"}
+            {upcoming ? m.today.openWeek : m.today.toProfile}
           </Link>
         </div>
       ) : (
@@ -110,7 +110,7 @@ function Today() {
           {next && <NextCard e={next} />}
           {rest.length > 0 && (
             <div className="section">
-              <span className="label">Ещё сегодня</span>
+              <span className="label">{m.today.more}</span>
               {rest.map((e) => (
                 <EventRow key={e.id} e={e} />
               ))}

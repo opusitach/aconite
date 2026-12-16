@@ -70,7 +70,8 @@ function translate(text: string): string {
 
 const tidy = (s: string) =>
   s
-    .replace(/\b20\d\d\b/g, "") // год в названии серии почти всегда лишний: всё и так в 2026
+    .replace(/\b20\d\d\b/g, "")
+    .replace(/\bseason\b/g, "Season") // год в названии серии почти всегда лишний: всё и так в 2026
     .replace(/([^\s,])\s+(сезон|серия) (\d+)/g, "$1, $2 $3") // «финал, Европа, сезон 52»
     .replace(/\s*,\s*,/g, ",")
     .replace(/\s{2,}/g, " ")
@@ -110,3 +111,34 @@ export function esportsStage(tournamentName: string | undefined, matchName: stri
 
 /** Соперник ещё не известен */
 export const TBD = "соперник уточняется";
+
+// ── Английские подписи: исходные названия PandaScore, только без года и лишних пробелов ──
+
+const tidyEn = (s: string) =>
+  s
+    .replace(/\b20\d\d\b/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s,·-]+|[\s,·-]+$/g, "")
+    .trim();
+
+/** «CCT Europe» + «Series #16 2026» → «CCT Europe Series #16» */
+export function esportsTournamentEn(league: string | undefined, serie: string | undefined): string {
+  const l = tidyEn(league ?? "");
+  const rest = tidyEn(serie ?? "");
+  if (!rest || rest.toLowerCase() === l.toLowerCase()) return l;
+  return l ? `${l} ${rest}` : rest;
+}
+
+/** «Playoffs» + «Upper bracket semifinal 1: A vs B» + «bo3» → «Playoffs, upper bracket semifinal, bo3» */
+export function esportsStageEn(tournamentName: string | undefined, matchName: string | undefined, bo?: string): string | undefined {
+  const stage = tidyEn(tournamentName ?? "");
+  const prefix = matchName?.includes(":") ? matchName.split(":")[0].trim() : "";
+  const round =
+    prefix && /final|bracket|semi|quarter|decider|tiebreak|place/i.test(prefix)
+      ? prefix.replace(/\s+\d+$/, "").replace(/\s+match$/i, "").toLowerCase()
+      : "";
+  const parts = [stage, round && round !== stage.toLowerCase() ? round : "", bo].filter(Boolean);
+  return parts.length ? parts.join(", ") : undefined;
+}
+
+export const TBD_EN = "TBD";

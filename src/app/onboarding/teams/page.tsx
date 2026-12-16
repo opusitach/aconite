@@ -14,7 +14,7 @@ const LIMIT = 20;
 const LEAGUE_LIMIT = 40;
 
 /** Каталог команд с сервера с поиском (запрос уходит через 250 мс после ввода). */
-function useTeamCatalog(sportIds: string[], query: string, league: string) {
+function useTeamCatalog(sportIds: string[], query: string, league: string, lang: string) {
   const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState(true);
   const key = sportIds.join(",");
@@ -27,7 +27,7 @@ function useTeamCatalog(sportIds: string[], query: string, league: string) {
     const ctrl = new AbortController();
     setLoading(true);
     const t = setTimeout(() => {
-      const params = new URLSearchParams({ sports: key, q: query, limit: String(league ? LEAGUE_LIMIT : LIMIT), league });
+      const params = new URLSearchParams({ sports: key, q: query, limit: String(league ? LEAGUE_LIMIT : LIMIT), league, lang });
       fetch(`/api/teams?${params}`, { signal: ctrl.signal })
         .then((r) => r.json())
         .then((d: { teams: Team[] }) => setTeams(d.teams))
@@ -38,12 +38,12 @@ function useTeamCatalog(sportIds: string[], query: string, league: string) {
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [key, query, league]);
+  }, [key, query, league, lang]);
   return { teams, loading };
 }
 
 function TeamsStep() {
-  const { profile, update } = useApp();
+  const { profile, update, m, lang } = useApp();
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
 
@@ -56,6 +56,7 @@ function TeamsStep() {
     sports.filter((s) => !s.wholeSeason).map((s) => s.id),
     query,
     league,
+    lang,
   );
 
   const toggle = (team: Team) => {
@@ -82,29 +83,29 @@ function TeamsStep() {
     <main className="screen">
       <StepHeader step={3} />
       <div className="hero">
-        <h1 className="h1 sm">Команды</h1>
-        <p className="sub">В расписание попадут только матчи этих команд. Не выбрал ни одной в дисциплине — покажем все её матчи.</p>
+        <h1 className="h1 sm">{m.onboarding.teamsTitle}</h1>
+        <p className="sub">{m.onboarding.teamsSub}</p>
       </div>
 
       <div className="search">
         <IconSearch />
-        <input type="search" aria-label="Найти команду" placeholder="Найти команду" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" aria-label={m.onboarding.teamSearch} placeholder={m.onboarding.teamSearch} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       {sports.map((s) => {
         if (s.wholeSeason) {
-          if (query && !s.name.toLowerCase().includes(query)) return null;
+          if (query && !m.sports[s.id].name.toLowerCase().includes(query)) return null;
           return (
             <div key={s.id} className="section">
-              <span className="label">{s.name}</span>
+              <span className="label">{m.sports[s.id].name}</span>
               <div className="list">
                 <div className="list-row">
                   <span className="sport-badge" style={{ width: 34, height: 34 }}><SportIcon sport={s.id} size={18} /></span>
                   <span className="main">
-                    <b>Весь чемпионат</b>
-                    <small>Квалификации и гонки</small>
+                    <b>{m.onboarding.wholeSeason}</b>
+                    <small>{m.onboarding.wholeSeasonSub}</small>
                   </span>
-                  <Switch label="Весь чемпионат Формулы 1" checked={profile.f1All} onChange={(v) => update({ f1All: v })} />
+                  <Switch label={m.onboarding.wholeSeasonF1} checked={profile.f1All} onChange={(v) => update({ f1All: v })} />
                 </div>
               </div>
             </div>
@@ -112,7 +113,7 @@ function TeamsStep() {
         }
         const teams = teamsFor(s.id);
         const tabs = s.leagues?.length && !query ? (
-          <div className="chips league-tabs" role="tablist" aria-label={`Лиги: ${s.name}`}>
+          <div className="chips league-tabs" role="tablist" aria-label={m.onboarding.leaguesOf(m.sports[s.id].name)}>
             {s.leagues.map((l) => (
               <button
                 key={l}
@@ -123,7 +124,7 @@ function TeamsStep() {
                 aria-selected={leagueTab === l}
                 onClick={() => setLeagueTab(l)}
               >
-                {l}
+                {m.leagues[l] ?? l}
               </button>
             ))}
           </div>
@@ -132,14 +133,14 @@ function TeamsStep() {
           if (loading || !query) return null;
           return (
             <div key={s.id} className="section">
-              <span className="label">{s.name}</span>
-              <p className="sub">Ничего не нашлось</p>
+              <span className="label">{m.sports[s.id].name}</span>
+              <p className="sub">{m.onboarding.nothingFound}</p>
             </div>
           );
         }
         return (
           <div key={s.id} className="section">
-            <span className="label">{s.name}</span>
+            <span className="label">{m.sports[s.id].name}</span>
             {tabs}
             <div className="list">
               {teams.map((t) => {
@@ -155,7 +156,7 @@ function TeamsStep() {
                       type="button"
                       className="toggle-team"
                       aria-pressed={on}
-                      aria-label={`${on ? "Убрать" : "Добавить"} ${t.name}`}
+                      aria-label={on ? m.onboarding.remove(t.name) : m.onboarding.add(t.name)}
                       onClick={() => toggle(t)}
                     >
                       {on ? <IconCheck /> : <IconPlus />}

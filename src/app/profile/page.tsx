@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { REMINDER_LEADS, SPORTS } from "@/lib/catalog";
+import { LANGS } from "@/lib/i18n";
 import { offsetLabel } from "@/lib/time";
 import { Avatar, BackButton, Guard, Logo, Switch } from "@/components/ui";
 import { IconChevron, IconEdit, IconGlobe, IconPlus } from "@/components/icons";
@@ -10,9 +11,8 @@ import { IconChevron, IconEdit, IconGlobe, IconPlus } from "@/components/icons";
 const DIGEST_TIMES = ["07:00", "08:00", "09:00", "10:00", "12:00", "18:00"];
 
 function Profile() {
-  const { profile, update, reset, now, user, profileStore } = useApp();
+  const { profile, update, reset, now, user, profileStore, m } = useApp();
   const teams = profile.teams.map((id) => profile.teamCache[id]).filter((t) => t && profile.sports.includes(t.sport));
-  const leadLabel = REMINDER_LEADS.find((r) => r.id === profile.reminders.lead)!;
 
   return (
     <main className="screen">
@@ -22,22 +22,20 @@ function Profile() {
       </div>
 
       <div className="hero">
-        <h1 className="h1 sm">Профиль</h1>
-        <p className="sub">
-          {user ? `${user.first_name}, настройки` : "Настройки"} применяются ко всем экранам и уведомлениям.
-        </p>
+        <h1 className="h1 sm">{m.profile.title}</h1>
+        <p className="sub">{m.profile.sub(user?.first_name)}</p>
       </div>
 
       <div className="section">
-        <span className="label">Часовой пояс</span>
+        <span className="label">{m.common.tz}</span>
         <div className="list">
           <div className="list-row">
             <span className="sport-badge" style={{ width: 34, height: 34, borderRadius: 10 }}><IconGlobe size={18} /></span>
             <span className="main">
               <b>{profile.tz} · {offsetLabel(profile.tz, now)}</b>
-              <small>{profile.tzAuto ? "Определён по устройству" : "Выбран вручную"}</small>
+              <small>{profile.tzAuto ? m.profile.tzAuto : m.profile.tzManual}</small>
             </span>
-            <Link href="/onboarding/timezone" className="btn-icon" style={{ border: 0, color: "var(--muted)" }} aria-label="Изменить часовой пояс">
+            <Link href="/onboarding/timezone" className="btn-icon" style={{ border: 0, color: "var(--muted)" }} aria-label={m.profile.tzEdit}>
               <IconEdit />
             </Link>
           </div>
@@ -45,17 +43,17 @@ function Profile() {
       </div>
 
       <div className="section">
-        <span className="label">Дисциплины</span>
+        <span className="label">{m.profile.sports}</span>
         <div className="chips">
           {SPORTS.filter((s) => profile.sports.includes(s.id)).map((s) => (
-            <span key={s.id} className="pill">{s.name}</span>
+            <span key={s.id} className="pill">{m.sports[s.id].name}</span>
           ))}
-          <Link href="/onboarding/sports" className="pill add"><IconPlus size={16} />Изменить</Link>
+          <Link href="/onboarding/sports" className="pill add"><IconPlus size={16} />{m.profile.edit}</Link>
         </div>
       </div>
 
       <div className="section">
-        <span className="label">Команды</span>
+        <span className="label">{m.profile.teams}</span>
         <Link href="/onboarding/teams" className="list">
           <span className="list-row" style={{ paddingRight: 14 }}>
             <span className="logos">
@@ -64,8 +62,8 @@ function Profile() {
               ))}
             </span>
             <span className="main">
-              <b>{teams.length ? teams.map((t) => t!.name).join(", ") : "Команды не выбраны"}</b>
-              {profile.sports.includes("f1") && profile.f1All && <small>+ Формула 1 целиком</small>}
+              <b>{teams.length ? teams.map((t) => t!.name).join(", ") : m.profile.noTeams}</b>
+              {profile.sports.includes("f1") && profile.f1All && <small>{m.profile.f1All}</small>}
             </span>
             <span className="muted"><IconChevron /></span>
           </span>
@@ -73,21 +71,21 @@ function Profile() {
       </div>
 
       <div className="section">
-        <span className="label">Уведомления в Telegram</span>
+        <span className="label">{m.profile.notifications}</span>
         <div className="list">
           <div className="list-row">
             <span className="main">
-              <b>Дайджест «что сегодня»</b>
-              <small>Каждый день в {profile.digest.time} по твоему времени</small>
+              <b>{m.profile.digest}</b>
+              <small>{m.profile.digestSub(profile.digest.time)}</small>
             </span>
-            <Switch label="Дайджест" checked={profile.digest.enabled} onChange={(v) => update((p) => ({ digest: { ...p.digest, enabled: v } }))} />
+            <Switch label={m.profile.digest} checked={profile.digest.enabled} onChange={(v) => update((p) => ({ digest: { ...p.digest, enabled: v } }))} />
           </div>
           {profile.digest.enabled && (
             <div className="list-row" style={{ minHeight: 52, paddingRight: 14 }}>
-              <span className="main"><small>Время дайджеста</small></span>
+              <span className="main"><small>{m.profile.digestTime}</small></span>
               <select
                 className="digest-time"
-                aria-label="Время дайджеста"
+                aria-label={m.profile.digestTime}
                 value={profile.digest.time}
                 onChange={(ev) => update((p) => ({ digest: { ...p.digest, time: ev.target.value } }))}
               >
@@ -97,40 +95,59 @@ function Profile() {
           )}
           <div className="list-row">
             <span className="main">
-              <b>Напоминания</b>
-              <small>{profile.reminders.lead === "morning" ? "Утром в день события" : `${leadLabel.label} до начала события`}</small>
+              <b>{m.profile.reminders}</b>
+              <small>{profile.reminders.lead === "morning" ? m.profile.remindersMorning : m.profile.remindersLead(m.leadLabel[profile.reminders.lead])}</small>
             </span>
-            <Switch label="Напоминания" checked={profile.reminders.enabled} onChange={(v) => update((p) => ({ reminders: { ...p.reminders, enabled: v } }))} />
+            <Switch label={m.profile.reminders} checked={profile.reminders.enabled} onChange={(v) => update((p) => ({ reminders: { ...p.reminders, enabled: v } }))} />
           </div>
           {profile.reminders.enabled && (
             <div className="list-row" style={{ minHeight: 52, paddingRight: 14 }}>
-              <span className="main"><small>По умолчанию для всех событий</small></span>
+              <span className="main"><small>{m.profile.remindersDefault}</small></span>
               <select
                 className="digest-time"
-                aria-label="Когда напоминать"
+                aria-label={m.profile.whenRemind}
                 value={profile.reminders.lead}
                 onChange={(ev) => update((p) => ({ reminders: { ...p.reminders, lead: ev.target.value as typeof p.reminders.lead } }))}
               >
                 {REMINDER_LEADS.map((r) => (
-                  <option key={r.id} value={r.id}>{r.label}</option>
+                  <option key={r.id} value={r.id}>{m.leadLabel[r.id]}</option>
                 ))}
               </select>
             </div>
           )}
           <div className="list-row">
             <span className="main">
-              <b>Анонс выходных</b>
-              <small>Пятница, 18:00</small>
+              <b>{m.profile.weekend}</b>
+              <small>{m.profile.weekendSub}</small>
             </span>
-            <Switch label="Анонс выходных" checked={profile.weekendAnnounce} onChange={(v) => update({ weekendAnnounce: v })} />
+            <Switch label={m.profile.weekend} checked={profile.weekendAnnounce} onChange={(v) => update({ weekendAnnounce: v })} />
           </div>
         </div>
       </div>
 
+      <div className="section">
+        <span className="label">{m.profile.language}</span>
+        <div className="chips" role="radiogroup" aria-label={m.profile.language}>
+          {LANGS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              className="chip"
+              aria-pressed={profile.lang === l.id}
+              aria-checked={profile.lang === l.id}
+              onClick={() => update({ lang: l.id })}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <p className="dev-bar">
-        {profileStore === "server" ? "Профиль сохранён в твоём Telegram-аккаунте" : "Профиль хранится только в этом браузере"}
+        {profileStore === "server" ? m.profile.storeServer : m.profile.storeLocal}
         <button type="button" onClick={() => { localStorage.clear(); reset(); location.href = "/onboarding/timezone"; }}>
-          сбросить онбординг
+          {m.profile.resetOnboarding}
         </button>
       </p>
     </main>

@@ -14,13 +14,13 @@ const DAYS_BACK = 2;
 const DAYS_AHEAD = 21;
 
 /** Код турнира → [название, домашний часовой пояс или null для еврокубков] */
-export const COMPETITIONS: Record<string, { name: string; tag: string; weight: number }> = {
-  PL: { name: "АПЛ", tag: "АПЛ", weight: 60 },
-  PD: { name: "Ла Лига", tag: "ЛА ЛИГА", weight: 50 },
-  BL1: { name: "Бундеслига", tag: "БУНДЕСЛИГА", weight: 40 },
-  SA: { name: "Серия А", tag: "СЕРИЯ А", weight: 30 },
-  FL1: { name: "Лига 1", tag: "ЛИГА 1", weight: 20 },
-  CL: { name: "Лига чемпионов", tag: "ЛЧ", weight: 0 },
+export const COMPETITIONS: Record<string, { name: string; en: string; tag: string; weight: number }> = {
+  PL: { name: "АПЛ", en: "Premier League", tag: "АПЛ", weight: 60 },
+  PD: { name: "Ла Лига", en: "LaLiga", tag: "ЛА ЛИГА", weight: 50 },
+  BL1: { name: "Бундеслига", en: "Bundesliga", tag: "БУНДЕСЛИГА", weight: 40 },
+  SA: { name: "Серия А", en: "Serie A", tag: "СЕРИЯ А", weight: 30 },
+  FL1: { name: "Лига 1", en: "Ligue 1", tag: "ЛИГА 1", weight: 20 },
+  CL: { name: "Лига чемпионов", en: "Champions League", tag: "ЛЧ", weight: 0 },
 };
 
 /** Страна (как её называет football-data.org) → часовой пояс IANA */
@@ -34,6 +34,16 @@ const COUNTRY_TZ: Record<string, string> = {
   Poland: "Europe/Warsaw", Croatia: "Europe/Zagreb", Serbia: "Europe/Belgrade", Hungary: "Europe/Budapest",
   Cyprus: "Asia/Nicosia", Kazakhstan: "Asia/Almaty", Israel: "Asia/Jerusalem", Romania: "Europe/Bucharest",
   Bulgaria: "Europe/Sofia", Slovenia: "Europe/Ljubljana", Russia: "Europe/Moscow",
+};
+
+const STAGES_EN: Record<string, string> = {
+  LEAGUE_STAGE: "league phase",
+  GROUP_STAGE: "group stage",
+  PLAYOFFS: "knockout play-offs",
+  LAST_16: "round of 16",
+  QUARTER_FINALS: "quarter-finals",
+  SEMI_FINALS: "semi-finals",
+  FINAL: "final",
 };
 
 const STAGES: Record<string, string> = {
@@ -87,12 +97,16 @@ function clubShort(id: number, t: { tla?: string | null; shortName?: string | nu
   return CLUBS_RU[id]?.[1] ?? shortOf(t);
 }
 
-function stageLabel(m: FdMatch): string | undefined {
-  const tour = m.matchday ? `${m.matchday}-й тур` : undefined;
-  if (!m.stage || m.stage === "REGULAR_SEASON") return tour;
-  const s = STAGES[m.stage] ?? m.stage.toLowerCase().replace(/_/g, " ");
+function stageLabel(m: FdMatch, lang: "ru" | "en" = "ru"): string | undefined {
+  const tour = m.matchday ? (lang === "en" ? `matchday ${m.matchday}` : `${m.matchday}-й тур`) : undefined;
+  if (!m.stage || m.stage === "REGULAR_SEASON") return tour && lang === "en" ? `Matchday ${m.matchday}` : tour;
+  const s = (lang === "en" ? STAGES_EN : STAGES)[m.stage] ?? m.stage.toLowerCase().replace(/_/g, " ");
   return m.stage === "LEAGUE_STAGE" && tour ? `${s}, ${tour}` : s;
 }
+
+/** Английское название клуба: короткое имя источника без «FC» и годов */
+const clubEn = (t: { shortName?: string | null; name?: string | null }) => cleanClubName(t.shortName || t.name || "?");
+const shortEn = (t: { tla?: string | null; shortName?: string | null; name?: string | null }) => shortOf(t);
 
 function statusOf(s: string): NormalizedEvent["status"] {
   if (s === "POSTPONED" || s === "SUSPENDED") return "postponed";
@@ -143,6 +157,7 @@ export const footballData: Adapter = {
           aliases: [x.name, x.shortName, x.tla].filter(Boolean).join(" "),
           short: clubShort(x.id, x),
           league: comp.name,
+          en: { name: clubEn(x), short: shortEn(x), league: comp.en },
           logoUrl: x.crest,
           country: x.area?.name,
           weight: comp.weight,
@@ -161,6 +176,8 @@ export const footballData: Adapter = {
       const homeName = home?.name ?? clubName(m.homeTeam.id, m.homeTeam);
       const awayName = away?.name ?? clubName(m.awayTeam.id, m.awayTeam);
       const tz = (home?.country && COUNTRY_TZ[home.country]) || "UTC";
+      const homeEn = home?.en?.name ?? clubEn(m.homeTeam);
+      const awayEn = away?.en?.name ?? clubEn(m.awayTeam);
       events.push({
         id: `fb-${m.id}`,
         externalId: String(m.id),
@@ -177,6 +194,15 @@ export const footballData: Adapter = {
         status: statusOf(m.status),
         source: "football-data.org",
         venue: { city: home?.venue ?? home?.country ?? "", tz },
+        en: {
+          title: `${homeEn} — ${awayEn}`,
+          tournament: COMPETITIONS[code].en,
+          stage: stageLabel(m, "en"),
+          participants: {
+            [teamId(m.homeTeam.id)]: { name: homeEn, short: home?.en?.short ?? shortEn(m.homeTeam) },
+            [teamId(m.awayTeam.id)]: { name: awayEn, short: away?.en?.short ?? shortEn(m.awayTeam) },
+          },
+        },
         raw: m,
       });
     }

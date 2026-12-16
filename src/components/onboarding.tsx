@@ -10,15 +10,15 @@ const STEPS = ["/onboarding/timezone", "/onboarding/sports", "/onboarding/teams"
 
 /** Шапка шага. В режиме редактирования профиля — кнопка назад вместо подписи. */
 export function StepHeader({ step }: { step: 1 | 2 | 3 }) {
-  const { profile } = useApp();
+  const { profile, m } = useApp();
   const editing = profile.onboarded;
   return (
     <div className="topbar">
-      <Counter main={`ШАГ 0${step}`} rest="/03" total={3} on={step} />
+      <Counter main={m.onboarding.step(step)} rest="/03" total={3} on={step} />
       {editing ? (
         <BackButton href="/profile" />
       ) : step === 1 ? (
-        <span className="topbar-note">Настройка профиля</span>
+        <span className="topbar-note">{m.onboarding.setup}</span>
       ) : (
         <BackButton href={STEPS[step - 2]} />
       )}
@@ -35,7 +35,7 @@ export function StepFooter({
   disabled?: boolean;
   children?: React.ReactNode;
 }) {
-  const { profile, update } = useApp();
+  const { profile, update, m } = useApp();
   const router = useRouter();
   const editing = profile.onboarded;
   const last = step === 3;
@@ -51,10 +51,10 @@ export function StepFooter({
   };
 
   return (
-    <div className="bottom">
+    <div className="bottom sticky">
       {children}
       <button type="button" className="btn-primary" disabled={disabled} onClick={onClick}>
-        {editing ? "СОХРАНИТЬ" : last ? "ГОТОВО" : "ДАЛЕЕ"}
+        {editing ? m.onboarding.save : last ? m.onboarding.done : m.onboarding.next}
         {editing || last ? <IconCheck /> : <IconNext />}
       </button>
     </div>

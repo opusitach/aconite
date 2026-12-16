@@ -50,6 +50,8 @@ export type ReminderLead = "15m" | "1h" | "3h" | "morning";
 
 export interface Profile {
   onboarded: boolean;
+  /** Язык интерфейса и сообщений бота */
+  lang: "ru" | "en";
   tz: string;
   tzAuto: boolean;
   sports: SportId[];

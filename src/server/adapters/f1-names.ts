@@ -76,14 +76,20 @@ export function gpNames(raceName: string, circuitCity?: string): { tournament: s
   return { tournament: known[0] + where, shortName: m[2] && circuitCity ? circuitCity : known[1] };
 }
 
+/** «Bahrain Grand Prix» → короткое «Bahrain»; для «… in Malaysia» — город трассы */
+export function gpNamesEn(raceName: string, locality: string): { tournament: string; shortName: string } {
+  const m = raceName.match(/^(.+?) Grand Prix(?: in (.+))?$/);
+  return { tournament: raceName, shortName: m ? (m[2] ? locality : m[1]) : raceName };
+}
+
 /** Сессии уик-энда в порядке проведения: ключ Jolpica → наш id, название, длительность, сегменты */
 export const SESSIONS = [
-  { key: "FirstPractice", id: "fp1", title: "Практика 1", durationMin: 60 },
-  { key: "SecondPractice", id: "fp2", title: "Практика 2", durationMin: 60 },
-  { key: "ThirdPractice", id: "fp3", title: "Практика 3", durationMin: 60 },
-  { key: "SprintQualifying", id: "sq", title: "Спринт-квалификация", durationMin: 45, segments: ["SQ1", "SQ2", "SQ3"] },
-  { key: "SprintShootout", id: "sq", title: "Спринт-квалификация", durationMin: 45, segments: ["SQ1", "SQ2", "SQ3"] },
-  { key: "Sprint", id: "sprint", title: "Спринт", durationMin: 60 },
-  { key: "Qualifying", id: "quali", title: "Квалификация", durationMin: 60, segments: ["Q1", "Q2", "Q3"] },
-  { key: "Race", id: "race", title: "Гонка", durationMin: 120 },
+  { key: "FirstPractice", id: "fp1", title: "Практика 1", en: "Practice 1", durationMin: 60 },
+  { key: "SecondPractice", id: "fp2", title: "Практика 2", en: "Practice 2", durationMin: 60 },
+  { key: "ThirdPractice", id: "fp3", title: "Практика 3", en: "Practice 3", durationMin: 60 },
+  { key: "SprintQualifying", id: "sq", title: "Спринт-квалификация", en: "Sprint Qualifying", durationMin: 45, segments: ["SQ1", "SQ2", "SQ3"] },
+  { key: "SprintShootout", id: "sq", title: "Спринт-квалификация", en: "Sprint Qualifying", durationMin: 45, segments: ["SQ1", "SQ2", "SQ3"] },
+  { key: "Sprint", id: "sprint", title: "Спринт", en: "Sprint", durationMin: 60 },
+  { key: "Qualifying", id: "quali", title: "Квалификация", en: "Qualifying", durationMin: 60, segments: ["Q1", "Q2", "Q3"] },
+  { key: "Race", id: "race", title: "Гонка", en: "Race", durationMin: 120 },
 ] as const;

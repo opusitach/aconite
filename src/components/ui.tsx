@@ -44,34 +44,35 @@ export function Counter({
 }
 
 export function Avatar({ asLink = true }: { asLink?: boolean }) {
-  const { user } = useApp();
+  const { user, m } = useApp();
   const letter = (user?.first_name?.[0] ?? "A").toUpperCase();
   const inner = user?.photo_url ? <img src={user.photo_url} alt="" /> : letter;
   if (!asLink) return <span className="btn-avatar" aria-hidden="true">{inner}</span>;
   return (
-    <Link href="/profile" className="btn-avatar" aria-label="Профиль">
+    <Link href="/profile" className="btn-avatar" aria-label={m.common.profile}>
       {inner}
     </Link>
   );
 }
 
 export function TzButton() {
-  const { profile, now } = useApp();
+  const { profile, now, m } = useApp();
   return (
-    <Link href="/onboarding/timezone" className="btn-tz" aria-label={`Часовой пояс ${profile.tz}`}>
+    <Link href="/onboarding/timezone" className="btn-tz" aria-label={`${m.common.tz} ${profile.tz}`}>
       {offsetLabel(profile.tz, now)}
     </Link>
   );
 }
 
 export function Tabs({ active }: { active: "today" | "tomorrow" | "week" }) {
+  const { m } = useApp();
   const items = [
-    { id: "today", href: "/", label: "СЕГОДНЯ" },
-    { id: "tomorrow", href: "/tomorrow", label: "ЗАВТРА" },
-    { id: "week", href: "/week", label: "НЕДЕЛЯ" },
+    { id: "today", href: "/", label: m.common.today },
+    { id: "tomorrow", href: "/tomorrow", label: m.common.tomorrow },
+    { id: "week", href: "/week", label: m.common.week },
   ] as const;
   return (
-    <nav className="tabs" aria-label="Период">
+    <nav className="tabs" aria-label={m.common.period}>
       {items.map((it) => (
         <Link
           key={it.id}
@@ -147,6 +148,7 @@ export function Logos({ items, size = 30 }: { items: Participant[]; size?: numbe
 /** Кнопка «назад»: в Telegram — нативная BackButton, плюс видимая кнопка в шапке как в макете. */
 export function BackButton({ href }: { href?: string }) {
   const router = useRouter();
+  const { m } = useApp();
   const go = () => (href ? router.push(href) : router.back());
 
   useEffect(() => {
@@ -163,7 +165,7 @@ export function BackButton({ href }: { href?: string }) {
   }, [href]);
 
   return (
-    <button type="button" className="btn-icon" aria-label="Назад" onClick={go}>
+    <button type="button" className="btn-icon" aria-label={m.common.back} onClick={go}>
       <IconBack />
     </button>
   );

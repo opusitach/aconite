@@ -16,27 +16,27 @@ export function useReminder(e: SportEvent): ReminderLead | null {
 
 /** Строка списка «Ещё сегодня / Ещё завтра» */
 export function EventRow({ e }: { e: SportEvent }) {
-  const { profile, now } = useApp();
+  const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
   const finished = status === "finished";
-  const sub = finished ? `${e.sport === "f1" ? "Формула 1" : e.tournament} · завершено` : eventSubtitle(e);
+  const sub = finished ? `${e.sport === "f1" ? m.common.f1 : e.tournament} · ${m.common.finished}` : eventSubtitle(e);
   return (
     <Link href={`/event/${e.id}`} className={`row${finished ? " finished" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
       {e.participants.length > 0 && <Logos items={e.participants} />}
       <div className="row-main">
         <span className="row-title">{e.title}</span>
-        <span className="row-sub">{e.sport === "f1" && !finished ? `Формула 1 · ${e.tournament}` : sub}</span>
+        <span className="row-sub">{e.sport === "f1" && !finished ? `${m.common.f1} · ${e.tournament}` : sub}</span>
       </div>
-      {status === "live" && <span className="dot" aria-label="идёт" />}
-      <span className={`tag${finished ? " dim" : ""}`}>{sportTag(e)}</span>
+      {status === "live" && <span className="dot" aria-label={m.common.live} />}
+      <span className={`tag${finished ? " dim" : ""}`}>{sportTag(e, lang)}</span>
     </Link>
   );
 }
 
 /** Компактная строка недели */
 export function CompactRow({ e }: { e: SportEvent }) {
-  const { profile, now } = useApp();
+  const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
   return (
     <Link href={`/event/${e.id}`} className={`crow${status === "finished" ? " finished" : ""}`}>
@@ -49,8 +49,8 @@ export function CompactRow({ e }: { e: SportEvent }) {
         )}
       </span>
       <span className="title">{e.sport === "f1" ? `${e.title} · ${e.shortName ?? e.tournament}` : e.title}</span>
-      {status === "live" && <span className="dot" aria-label="идёт" />}
-      <span className="mini-tag">{sportTag(e)}</span>
+      {status === "live" && <span className="dot" aria-label={m.common.live} />}
+      <span className="mini-tag">{sportTag(e, lang)}</span>
     </Link>
   );
 }

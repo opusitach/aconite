@@ -77,8 +77,9 @@ export const TIMEZONES: TzOption[] = [
   { tz: "UTC", city: "UTC" },
 ];
 
-/** Город часового пояса по-русски (полный словарь — в timezones.ts) */
-export function cityForTz(tz: string): string {
+/** Город часового пояса на языке интерфейса (полный словарь — в timezones.ts) */
+export function cityForTz(tz: string, lang: "ru" | "en" = "ru"): string {
+  if (lang === "en") return tzCity(tz, "en");
   return TIMEZONES.find((t) => t.tz === tz)?.city ?? tzCity(tz);
 }
 

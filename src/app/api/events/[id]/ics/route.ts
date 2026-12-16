@@ -11,7 +11,8 @@ const esc = (s: string) => s.replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const tz = req.nextUrl.searchParams.get("tz") ?? "Europe/Prague";
-  const e = await getEventById(id, tz);
+  const lang = req.nextUrl.searchParams.get("lang") === "en" ? "en" : "ru";
+  const e = await getEventById(id, tz, lang);
   if (!e) return new Response("Not found", { status: 404 });
 
   const start = new Date(e.startsAt);
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const body = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Aconite//Schedule//RU",
+    `PRODID:-//Aconite//Schedule//${lang.toUpperCase()}`,
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${e.id}@aconite`,
