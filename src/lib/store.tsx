@@ -5,6 +5,7 @@ import type { Profile, SportEvent } from "./types";
 import { detectTimezone } from "./time";
 import { getWebApp, type TelegramUser } from "./telegram";
 import { matchesProfile } from "./events";
+import { isAvailable } from "./catalog";
 
 const STORAGE_KEY = "aconite.profile.v1";
 
@@ -58,6 +59,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const saved = JSON.parse(raw) as Partial<Profile>;
         // Старые профили хранили id мок-команд без сведений о них — такие команды сбрасываем.
         if (!saved.teamCache) Object.assign(saved, { teams: [], teamCache: {} });
+        // Дисциплины, ставшие недоступными (например, баскетбол), из профиля убираем
+        if (saved.sports) saved.sports = saved.sports.filter(isAvailable);
         setProfile({ ...defaultProfile(), ...saved });
       }
     } catch {}

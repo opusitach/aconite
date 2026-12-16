@@ -252,3 +252,8 @@ label.list-row { cursor: pointer; min-height: 52px; }
 .dev-bar { font-size: 12px; color: var(--muted); text-align: center; }
 .dev-bar button { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 0 4px; }
 .row.dashed .row-sub, .row.dashed .row-title { white-space: normal; }
+
+/* Вкладки лиг на шаге «Команды»: одна прокручиваемая строка */
+.league-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; }
+.league-tabs::-webkit-scrollbar { display: none; }
+.league-tabs .chip { flex: none; height: 34px; }

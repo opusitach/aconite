@@ -1,4 +1,5 @@
 import type { SportId } from "@/lib/types";
+import { TBD, esportsStage, esportsTournament } from "./esports-names";
 import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
 
 /**
@@ -26,6 +27,7 @@ interface PsTeam {
   id: number;
   name: string;
   acronym: string | null;
+  slug?: string | null;
   image_url: string | null;
   location: string | null;
 }
@@ -111,6 +113,7 @@ export const pandaScore: Adapter = {
             externalId: String(o.id),
             sport: game.sport,
             name: o.name,
+            aliases: [o.acronym, o.slug].filter(Boolean).join(" "),
             short: shortOf(o),
             league: prev?.league ?? m.league?.name ?? game.label,
             logoUrl: o.image_url ?? undefined,
@@ -135,15 +138,14 @@ export const pandaScore: Adapter = {
         if (!isTop(m) && !opps.some((o) => topIds.has(o.id))) continue;
 
         const names = opps.map((o) => o.name);
-        while (names.length < 2) names.push("TBD");
-        const serie = m.serie?.full_name || m.serie?.name || "";
+        while (names.length < 2) names.push(TBD);
         events.push({
           id: `ps-${m.id}`,
           externalId: String(m.id),
           sport: game.sport,
           title: `${names[0]} — ${names[1]}`,
-          tournament: [m.league?.name, serie].filter(Boolean).join(" ") || game.label,
-          stage: [m.tournament?.name, bestOf(m)].filter(Boolean).join(", ") || undefined,
+          tournament: esportsTournament(m.league?.name, m.serie?.full_name || m.serie?.name || undefined) || game.label,
+          stage: esportsStage(m.tournament?.name, m.name, bestOf(m)),
           participants: opps.map((o) => ({ id: teamId(o.id), name: o.name, short: shortOf(o), ...(o.image_url ? { logo: o.image_url } : {}) })),
           startsAt: new Date(begin).toISOString(),
           durationMin: Math.max(1, m.number_of_games ?? 1) * 55,

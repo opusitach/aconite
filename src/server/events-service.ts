@@ -1,3 +1,4 @@
+import { isAvailable } from "@/lib/catalog";
 import { getMockEvents } from "@/lib/mock-events";
 import { isValidTimezone } from "@/lib/time";
 import type { SportEvent } from "@/lib/types";
@@ -25,7 +26,8 @@ function mockFill(): boolean {
 }
 
 function mockFor(tz: string, exclude: Set<string>): SportEvent[] {
-  return getMockEvents(isValidTimezone(tz) ? tz : "UTC").filter((e) => !exclude.has(e.sport));
+  // Мок только для доступных дисциплин: «скоро» (баскетбол, хоккей) не показываем вовсе
+  return getMockEvents(isValidTimezone(tz) ? tz : "UTC").filter((e) => isAvailable(e.sport) && !exclude.has(e.sport));
 }
 
 /** События на окно «вчера … +8 дней»: этого хватает экранам «Сегодня», «Завтра», «Неделя». */

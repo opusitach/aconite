@@ -1,6 +1,6 @@
 # Aconite — Telegram Mini App
 
-Персональный спортивный календарь (футбол, F1, CS2…) внутри Telegram. Next.js 16 (App Router) + TypeScript + PostgreSQL. Реальные данные: Формула 1 (Jolpica-F1), футбол — АПЛ, Ла Лига, Бундеслига, Серия А, Лига 1, Лига чемпионов (football-data.org), CS2 и Dota 2 (PandaScore). Баскетбол пока на моке. Дизайн — концепт «Pit Wall».
+Персональный спортивный календарь (футбол, F1, CS2…) внутри Telegram. Next.js 16 (App Router) + TypeScript + PostgreSQL. Реальные данные: Формула 1 (Jolpica-F1), футбол — АПЛ, Ла Лига, Бундеслига, Серия А, Лига 1, Лига чемпионов (football-data.org), CS2 и Dota 2 (PandaScore). Баскетбол и хоккей — «скоро» (нет источника). Дизайн — концепт «Pit Wall».
 
 ## Запуск
 
@@ -50,7 +50,7 @@ npm run dev                  # http://localhost:3000
 - `src/lib/types.ts` — единая модель события и профиля
 - `src/lib/mock-events.ts` — моковые события (даты считаются от текущего момента)
 - `db/migrations/` — SQL-миграции (`events`, `sync_runs`), применяются `npm run db:migrate`
-- `src/server/adapters/` — адаптеры источников, приводят данные к единой модели: `jolpica-f1.ts` (+ справочник трасс `f1-names.ts`), `football-data.ts`, `pandascore.ts`
+- `src/server/adapters/` — адаптеры источников, приводят данные к единой модели: `jolpica-f1.ts` (+ справочник трасс `f1-names.ts`), `football-data.ts` (+ русские названия клубов `football-names.ts`), `pandascore.ts` (+ русские подписи турниров и этапов `esports-names.ts`)
 - `src/server/teams-repo.ts`, `teams-service.ts`, `GET /api/teams` — каталог команд из БД для онбординга (поиск, логотипы)
 - `src/server/sync.ts` — синхронизация: адаптер → upsert в `events`, журнал в `sync_runs`
 - `src/server/events-service.ts` — сервис событий для API (БД + мок)

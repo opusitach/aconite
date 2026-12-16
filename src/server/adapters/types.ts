@@ -12,8 +12,12 @@ export interface NormalizedTeam {
   externalId: string;
   sport: SportId;
   name: string;
+  /** Другие написания для поиска: оригинальное название, аббревиатура */
+  aliases?: string;
   short: string;
   league: string;
+  /** Турниры, в которых играет команда (вкладки лиг в онбординге) */
+  competitions?: string[];
   logoUrl?: string;
   country?: string;
   /** Для сортировки в каталоге: чем больше, тем выше */

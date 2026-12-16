@@ -1,3 +1,4 @@
+import { CLUBS_RU, cleanClubName } from "./football-names";
 import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
 
 /**
@@ -70,6 +71,22 @@ const shortOf = (t: { tla?: string | null; shortName?: string | null; name?: str
   (t.tla || t.shortName || t.name || "?").slice(0, 4).toUpperCase();
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
+/** Клубы без русского названия — чтобы дописать их в football-names.ts */
+const unmapped = new Map<number, string>();
+
+/** Русское название клуба или очищенное английское */
+function clubName(id: number, t: { shortName?: string | null; name?: string | null }): string {
+  const ru = CLUBS_RU[id];
+  if (ru) return ru[0];
+  const en = cleanClubName(t.shortName || t.name || "?");
+  unmapped.set(id, t.name || en);
+  return en;
+}
+
+function clubShort(id: number, t: { tla?: string | null; shortName?: string | null; name?: string | null }): string {
+  return CLUBS_RU[id]?.[1] ?? shortOf(t);
+}
+
 function stageLabel(m: FdMatch): string | undefined {
   const tour = m.matchday ? `${m.matchday}-й тур` : undefined;
   if (!m.stage || m.stage === "REGULAR_SEASON") return tour;
@@ -108,14 +125,20 @@ export const footballData: Adapter = {
       const t = await call<{ teams: FdTeam[] }>(`/competitions/${code}/teams`);
       for (const x of t.teams) {
         const prev = teams.get(x.id);
+        const competitions = [...new Set([...(prev?.competitions ?? []), comp.name])];
         // Внутренний чемпионат важнее еврокубка: подпись «АПЛ», а не «Лига чемпионов»
-        if (prev && (code === "CL" || prev.weight >= comp.weight)) continue;
+        if (prev && (code === "CL" || prev.weight >= comp.weight)) {
+          prev.competitions = competitions;
+          continue;
+        }
         teams.set(x.id, {
+          competitions,
           id: teamId(x.id),
           externalId: String(x.id),
           sport: "football",
-          name: x.shortName || x.name,
-          short: shortOf(x),
+          name: clubName(x.id, x),
+          aliases: [x.name, x.shortName, x.tla].filter(Boolean).join(" "),
+          short: clubShort(x.id, x),
           league: comp.name,
           logoUrl: x.crest,
           country: x.area?.name,
@@ -132,8 +155,8 @@ export const footballData: Adapter = {
       if (!m.homeTeam.id || !m.awayTeam.id) continue; // соперник ещё не определён
       const home = teams.get(m.homeTeam.id);
       const away = teams.get(m.awayTeam.id);
-      const homeName = home?.name ?? m.homeTeam.shortName ?? m.homeTeam.name ?? "?";
-      const awayName = away?.name ?? m.awayTeam.shortName ?? m.awayTeam.name ?? "?";
+      const homeName = home?.name ?? clubName(m.homeTeam.id, m.homeTeam);
+      const awayName = away?.name ?? clubName(m.awayTeam.id, m.awayTeam);
       const tz = (home?.country && COUNTRY_TZ[home.country]) || "UTC";
       events.push({
         id: `fb-${m.id}`,
@@ -143,8 +166,8 @@ export const footballData: Adapter = {
         tournament: COMPETITIONS[code].name,
         stage: stageLabel(m),
         participants: [
-          { id: teamId(m.homeTeam.id), name: homeName, short: home?.short ?? shortOf(m.homeTeam) },
-          { id: teamId(m.awayTeam.id), name: awayName, short: away?.short ?? shortOf(m.awayTeam) },
+          { id: teamId(m.homeTeam.id), name: homeName, short: home?.short ?? clubShort(m.homeTeam.id, m.homeTeam) },
+          { id: teamId(m.awayTeam.id), name: awayName, short: away?.short ?? clubShort(m.awayTeam.id, m.awayTeam) },
         ],
         startsAt: new Date(m.utcDate).toISOString(),
         durationMin: 110,
@@ -155,6 +178,11 @@ export const footballData: Adapter = {
       });
     }
 
+    if (unmapped.size) {
+      console.warn(`[football-data] нет русских названий (${unmapped.size}), допиши в football-names.ts:`,
+        [...unmapped].map(([id, n]) => `${id} ${n}`).join("; "));
+      unmapped.clear();
+    }
     return { events, teams: [...teams.values()].map(({ venue: _v, ...t }) => t) };
   },
 };

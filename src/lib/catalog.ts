@@ -8,16 +8,28 @@ export interface SportInfo {
   available: boolean;
   /** Выбор «весь чемпионат» вместо команд */
   wholeSeason?: boolean;
+  /** Вкладки лиг на шаге «Команды» (названия совпадают с турнирами в данных) */
+  leagues?: string[];
 }
 
 export const SPORTS: SportInfo[] = [
-  { id: "football", name: "Футбол", hint: "АПЛ, Ла Лига, ЛЧ", tag: "ФУТБОЛ", available: true },
+  {
+    id: "football",
+    name: "Футбол",
+    hint: "АПЛ, Ла Лига, ЛЧ",
+    tag: "ФУТБОЛ",
+    available: true,
+    leagues: ["АПЛ", "Ла Лига", "Бундеслига", "Серия А", "Лига 1", "Лига чемпионов"],
+  },
   { id: "f1", name: "Формула 1", hint: "Весь сезон", tag: "F1", available: true, wholeSeason: true },
   { id: "cs2", name: "CS2", hint: "Киберспорт", tag: "CS2", available: true },
-  { id: "basketball", name: "Баскетбол", hint: "NBA, Евролига", tag: "NBA", available: true },
+  { id: "basketball", name: "Баскетбол", hint: "NBA, Евролига", tag: "NBA", available: false },
   { id: "hockey", name: "Хоккей", hint: "КХЛ, NHL", tag: "ХОККЕЙ", available: false },
   { id: "dota2", name: "Dota 2", hint: "Киберспорт", tag: "DOTA", available: true },
 ];
+
+/** Дисциплины, которые сейчас можно выбрать (есть данные) */
+export const isAvailable = (id: SportId) => SPORTS.some((s) => s.id === id && s.available);
 
 export const sportById = (id: SportId) => SPORTS.find((s) => s.id === id)!;
 
