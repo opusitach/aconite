@@ -10,7 +10,7 @@ import { IconChevron, IconEdit, IconGlobe, IconPlus } from "@/components/icons";
 const DIGEST_TIMES = ["07:00", "08:00", "09:00", "10:00", "12:00", "18:00"];
 
 function Profile() {
-  const { profile, update, reset, now, user } = useApp();
+  const { profile, update, reset, now, user, profileStore } = useApp();
   const teams = profile.teams.map((id) => profile.teamCache[id]).filter((t) => t && profile.sports.includes(t.sport));
   const leadLabel = REMINDER_LEADS.find((r) => r.id === profile.reminders.lead)!;
 
@@ -128,7 +128,7 @@ function Profile() {
       </div>
 
       <p className="dev-bar">
-        Профиль хранится в браузере · на сервер пока не отправляется
+        {profileStore === "server" ? "Профиль сохранён в твоём Telegram-аккаунте" : "Профиль хранится только в этом браузере"}
         <button type="button" onClick={() => { localStorage.clear(); reset(); location.href = "/onboarding/timezone"; }}>
           сбросить онбординг
         </button>

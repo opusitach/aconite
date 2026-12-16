@@ -43,7 +43,8 @@ npm run dev                  # http://localhost:3000
 
 - `GET /api/events?tz=Europe/Prague` — события в UTC на окно «−2 дня … +9 дней» из БД; дисциплины без адаптера добираются из мока (`EVENTS_MOCK=off` — отключить). Заголовок `x-events-source`: `db` или `mock`
 - `GET /api/events/:id/ics` — экспорт события в календарь
-- `GET /api/teams?sports=football,cs2&q=spirit&limit=20` — каталог команд (лимит на дисциплину)
+- `GET /api/teams?sports=football,cs2&q=spirit&limit=20&league=АПЛ` — каталог команд (лимит на дисциплину, `league` — вкладка лиги)
+- `GET /api/profile`, `PUT /api/profile` — профиль пользователя Telegram (таблица `users`). Запрос подписывается заголовком `Authorization: tma <initData>`, подпись проверяется токеном бота на каждом запросе. Вне Telegram профиль хранится только в браузере
 - `POST /api/auth/telegram` — проверка `initData` (HMAC по документации Telegram)
 
 ## Устройство
