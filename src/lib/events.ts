@@ -9,6 +9,8 @@ export function eventStart(e: SportEvent): Date {
 
 export function eventStatus(e: SportEvent, now = new Date()): EventStatus {
   if (e.status === "postponed" || e.status === "cancelled") return e.status;
+  // Протокол F1 появляется только после сессии — значит, она завершена
+  if (e.result?.kind === "f1") return "finished";
   const start = eventStart(e).getTime();
   const end = start + e.durationMin * 60_000;
   const t = now.getTime();

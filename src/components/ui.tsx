@@ -120,6 +120,7 @@ export function Switch({
 export function Logo({ p, size }: { p: { short: string; logo?: string; photo?: boolean; color?: string; textColor?: string }; size?: number }) {
   const style = {
     ...(size ? { width: size, height: size, fontSize: size < 28 ? 8 : 10 } : {}),
+    // Цвет команды F1 — фон под номером и под фото; цветной логотип команды — на белом
     ...(p.color && (!p.logo || p.photo) ? { background: p.color, color: p.textColor ?? "#fff", borderColor: p.color } : {}),
   };
   return (

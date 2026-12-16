@@ -16,7 +16,13 @@ interface F1Team {
   /** Цвет команды; text — цвет цифр поверх него */
   color: string;
   text: string;
+  /** Папка команды в медиатеке formula1.com (логотип и фото пилотов) */
+  media: string;
 }
+
+/** Официальный цветной логотип команды с formula1.com — на белом круге, как гербы клубов */
+const teamLogoUrl = (media: string) =>
+  `https://media.formula1.com/image/upload/c_fit,w_96,h_96/q_auto/v1740000001/common/f1/2026/${media}/2026${media}logo.webp`;
 
 interface F1Driver {
   id: string;
@@ -35,17 +41,17 @@ const photoUrl = (photo: string) => {
 };
 
 export const F1_TEAMS: F1Team[] = [
-  { id: "mclaren", ru: "Макларен", en: "McLaren", short: "MCL", color: "#FF8000", text: "#111" },
-  { id: "mercedes", ru: "Мерседес", en: "Mercedes", short: "MER", color: "#27F4D2", text: "#111" },
-  { id: "red_bull", ru: "Ред Булл", en: "Red Bull Racing", short: "RBR", color: "#3671C6", text: "#fff" },
-  { id: "ferrari", ru: "Феррари", en: "Ferrari", short: "FER", color: "#E8002D", text: "#fff" },
-  { id: "williams", ru: "Уильямс", en: "Williams", short: "WIL", color: "#64C4FF", text: "#111" },
-  { id: "rb", ru: "Рейсинг Буллз", en: "Racing Bulls", short: "RB", color: "#6692FF", text: "#fff" },
-  { id: "aston_martin", ru: "Астон Мартин", en: "Aston Martin", short: "AMR", color: "#229971", text: "#fff" },
-  { id: "haas", ru: "Хаас", en: "Haas F1 Team", short: "HAA", color: "#B6BABD", text: "#111" },
-  { id: "audi", ru: "Ауди", en: "Audi", short: "AUD", color: "#F50537", text: "#fff" },
-  { id: "alpine", ru: "Альпин", en: "Alpine", short: "ALP", color: "#0093CC", text: "#fff" },
-  { id: "cadillac", ru: "Кадиллак", en: "Cadillac", short: "CAD", color: "#4D4D4D", text: "#fff" },
+  { id: "mclaren", ru: "Макларен", en: "McLaren", short: "MCL", color: "#FF8000", text: "#111", media: "mclaren" },
+  { id: "mercedes", ru: "Мерседес", en: "Mercedes", short: "MER", color: "#27F4D2", text: "#111", media: "mercedes" },
+  { id: "red_bull", ru: "Ред Булл", en: "Red Bull Racing", short: "RBR", color: "#3671C6", text: "#fff", media: "redbullracing" },
+  { id: "ferrari", ru: "Феррари", en: "Ferrari", short: "FER", color: "#E8002D", text: "#fff", media: "ferrari" },
+  { id: "williams", ru: "Уильямс", en: "Williams", short: "WIL", color: "#64C4FF", text: "#111", media: "williams" },
+  { id: "rb", ru: "Рейсинг Буллз", en: "Racing Bulls", short: "RB", color: "#6692FF", text: "#fff", media: "racingbulls" },
+  { id: "aston_martin", ru: "Астон Мартин", en: "Aston Martin", short: "AMR", color: "#229971", text: "#fff", media: "astonmartin" },
+  { id: "haas", ru: "Хаас", en: "Haas F1 Team", short: "HAA", color: "#B6BABD", text: "#111", media: "haasf1team" },
+  { id: "audi", ru: "Ауди", en: "Audi", short: "AUD", color: "#F50537", text: "#fff", media: "audi" },
+  { id: "alpine", ru: "Альпин", en: "Alpine", short: "ALP", color: "#0093CC", text: "#fff", media: "alpine" },
+  { id: "cadillac", ru: "Кадиллак", en: "Cadillac", short: "CAD", color: "#4D4D4D", text: "#fff", media: "cadillac" },
 ];
 
 export const F1_DRIVERS: F1Driver[] = [
@@ -110,6 +116,7 @@ export function f1Teams(lang: Lang): Team[] {
     sport: "f1",
     name: t[lang],
     short: t.short,
+    logo: teamLogoUrl(t.media),
     league: F1_DRIVERS.filter((d) => d.team === t.id).map((d) => d[lang].split(" ").pop()).join(", "),
     color: t.color,
     textColor: t.text,
