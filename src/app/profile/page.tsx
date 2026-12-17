@@ -127,6 +127,26 @@ function Profile() {
             </span>
             <Switch label={m.profile.weekend} checked={profile.weekendAnnounce} onChange={(v) => update({ weekendAnnounce: v })} />
           </div>
+          <div className="list-row">
+            <span className="main">
+              <b>{m.profile.resultNotify}</b>
+              <small>{m.profile.resultNotifySub}</small>
+            </span>
+            <Switch label={m.profile.resultNotify} checked={profile.resultNotify} onChange={(v) => update({ resultNotify: v })} />
+          </div>
+        </div>
+      </div>
+
+      <div className="section">
+        <span className="label">{m.profile.scores}</span>
+        <div className="list">
+          <div className="list-row">
+            <span className="main">
+              <b>{m.profile.showScores}</b>
+              <small>{m.profile.showScoresSub}</small>
+            </span>
+            <Switch label={m.profile.showScores} checked={profile.showScores} onChange={(v) => update({ showScores: v })} />
+          </div>
         </div>
       </div>
 

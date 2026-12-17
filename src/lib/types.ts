@@ -103,6 +103,10 @@ export interface Profile {
   digest: { enabled: boolean; time: string };
   reminders: { enabled: boolean; lead: ReminderLead };
   weekendAnnounce: boolean;
+  /** Показывать счёт и протоколы F1 (выключено — без спойлеров, счёт по кнопке на карточке) */
+  showScores: boolean;
+  /** Сообщение бота о результате матча выбранной команды и сессии F1 */
+  resultNotify: boolean;
   /** Напоминание для конкретного события. null — выключено, отсутствует — по умолчанию */
   eventReminders: Record<string, ReminderLead | null>;
 }

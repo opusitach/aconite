@@ -21,7 +21,10 @@ function EventView({ e }: { e: SportEvent }) {
   const start = new Date(e.startsAt);
   const status = eventStatus(e, now);
   const sportName = m.sports[e.sport].name;
-  const score = scoreText(e, m);
+  // «Показывать счёт» выключен — результат скрыт, пока не нажмёшь «Показать»
+  const [revealed, setRevealed] = useState(false);
+  const hidden = !profile.showScores && !revealed && !!e.result;
+  const score = hidden ? undefined : scoreText(e, m);
   // Выбранные пилоты и команды F1 — сессия общая для всех, поэтому показываем их отдельной строкой
   const f1Mine = profile.teams.filter(isF1Pick).map((id) => profile.teamCache[id]?.name).filter(Boolean);
   const countdown =
@@ -81,7 +84,12 @@ function EventView({ e }: { e: SportEvent }) {
         </p>
       </div>
 
-      {e.result?.kind === "f1" && <F1Results result={e.result} />}
+      {hidden && (
+        <button type="button" className="btn-outline" onClick={() => { haptic(); setRevealed(true); }}>
+          {e.result?.kind === "f1" ? m.event.revealF1 : m.event.reveal}
+        </button>
+      )}
+      {!hidden && e.result?.kind === "f1" && <F1Results result={e.result} />}
 
       <div className="list">
         <div className="kv"><span>{m.event.tournament}</span><span>{eventSubtitle(e)}</span></div>

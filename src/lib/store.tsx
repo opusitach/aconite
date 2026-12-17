@@ -71,6 +71,8 @@ export function defaultProfile(): Profile {
     digest: { enabled: true, time: "09:00" },
     reminders: { enabled: true, lead: "1h" },
     weekendAnnounce: false,
+    showScores: true,
+    resultNotify: true,
     eventReminders: {},
   };
 }

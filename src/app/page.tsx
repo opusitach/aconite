@@ -8,6 +8,7 @@ import { dayKey, formatDayLong, formatTime, offsetLabel, formatDayWithPrepositio
 import { Avatar, Counter, Guard, Tabs, TzButton } from "@/components/ui";
 import { EventRow, Skeleton } from "@/components/event-rows";
 import { NextCard } from "@/components/next-card";
+import { scoreText } from "@/lib/results";
 import type { SportEvent } from "@/lib/types";
 
 function LiveCard({ e }: { e: SportEvent }) {
@@ -16,6 +17,8 @@ function LiveCard({ e }: { e: SportEvent }) {
   const elapsed = Math.max(0, now.getTime() - start.getTime());
   const elapsedMin = Math.round(elapsed / 60000);
   const segs = e.segments ?? [];
+  // Текущий счёт, если источник его отдаёт (и он не скрыт в профиле)
+  const score = profile.showScores ? scoreText(e, m) : undefined;
   const segIdx = segs.length ? Math.min(Math.floor(elapsed / ((e.durationMin * 60000) / segs.length)), segs.length - 1) : -1;
   return (
     <Link href={`/event/${e.id}`} className="card-dark">
@@ -23,9 +26,13 @@ function LiveCard({ e }: { e: SportEvent }) {
         <span className="kicker">
           <span className="live-dot" aria-hidden="true" />{m.today.onAir}
         </span>
-        <span className="num" style={{ fontSize: 22, fontWeight: 500, color: "var(--on-dark-2)" }}>
-          {formatTime(start, profile.tz)}
-        </span>
+        {score ? (
+          <span className="num live-score">{score.split(" ")[0]}</span>
+        ) : (
+          <span className="num" style={{ fontSize: 22, fontWeight: 500, color: "var(--on-dark-2)" }}>
+            {formatTime(start, profile.tz)}
+          </span>
+        )}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <h2 className="h2">{e.title}</h2>

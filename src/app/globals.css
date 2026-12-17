@@ -166,6 +166,7 @@ input { font: inherit; }
 .score { font-family: var(--f-num); font-weight: 600; font-size: 20px; line-height: 1.1; letter-spacing: .03em; padding: 2px 8px; border-radius: 8px; background: var(--ink); color: #fff; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .score.live, .mini-score.live { background: var(--accent); }
 .row.finished .score { background: var(--line); color: var(--ink); }
+.live-score { font-size: 40px; font-weight: 600; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
 .mini-score { font-weight: 700; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--line); color: var(--ink); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 /* Протокол F1 */
 .f1-row { min-height: 48px; padding: 6px 14px; display: flex; align-items: center; gap: 10px; }

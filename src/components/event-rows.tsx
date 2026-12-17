@@ -20,9 +20,11 @@ export function EventRow({ e }: { e: SportEvent }) {
   const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
   const finished = status === "finished";
-  const score = scoreText(e, m);
+  // «Показывать счёт» выключен — ни счёта, ни победителя (без спойлеров)
+  const hide = !profile.showScores;
+  const score = hide ? undefined : scoreText(e, m);
   // Завершённая сессия F1 с протоколом — победитель или поул вместо «завершено»
-  const f1 = finished ? f1Summary(e, m, lang) : undefined;
+  const f1 = finished && !hide ? f1Summary(e, m, lang) : undefined;
   const sub = finished ? `${e.sport === "f1" ? m.common.f1 : e.tournament} · ${f1 ?? m.common.finished}` : eventSubtitle(e);
   return (
     <Link href={`/event/${e.id}`} className={`row${finished ? " finished" : ""}`}>
@@ -46,7 +48,7 @@ export function EventRow({ e }: { e: SportEvent }) {
 export function CompactRow({ e }: { e: SportEvent }) {
   const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
-  const score = scoreText(e, m)?.split(" ")[0];
+  const score = profile.showScores ? scoreText(e, m)?.split(" ")[0] : undefined;
   return (
     <Link href={`/event/${e.id}`} className={`crow${status === "finished" ? " finished" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
