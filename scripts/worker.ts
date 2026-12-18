@@ -7,7 +7,7 @@
  * Источники обновляются по очереди, не одновременно.
  *
  * Здесь же работает бот: отвечает на команды (/start, /today, /help) и раз в минуту
- * рассылает дайджесты, напоминания и анонсы выходных (src/server/notify).
+ * рассылает дайджесты, напоминания и результаты (src/server/notify).
  * Запуск: npm run worker. Должен быть запущен ровно один экземпляр.
  */
 import type { PoolClient } from "pg";
@@ -84,7 +84,7 @@ async function main() {
     console.error("Планировщик уже запущен в другом окне — второй не нужен. Это окно можно закрыть.");
     lockClient.release();
     await closeDb();
-    process.exit(1);
+    process.exit(3); // npm run up по этому коду не перезапускает
   }
   const states = await sourceStates();
   console.log("Планировщик запущен. Остановить: Ctrl+C");
