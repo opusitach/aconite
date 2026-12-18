@@ -10,7 +10,8 @@
  *    иногда обрываются (сон компьютера, смена сети) — процесс жив, а адрес отвечает 530.
  *    После 3 неудачных проверок подряд туннель поднимается заново, кнопка меню обновляется.
  *
- * Адрес туннеля меняется при каждом запуске, кнопка обновляется автоматически.
+ * Адрес туннеля меняется при каждом запуске, кнопка обновляется автоматически. Пока новый туннель
+ * не готов (и после остановки), кнопки «Расписание» нет — чтобы не открыть старый, мёртвый адрес.
  * Кнопки «Открыть» в старых сообщениях бота ведут на старый адрес — открывай через кнопку меню.
  * Нужны: запущенный `npm run dev`, установленный cloudflared и TELEGRAM_BOT_TOKEN в .env.local.
  * Остановить — Ctrl+C.
@@ -127,8 +128,22 @@ function killTunnel() {
   if (p && p.exitCode === null) p.kill();
 }
 
+/**
+ * Убрать кнопку «Расписание», пока туннель не готов: иначе она ведёт на адрес прошлого запуска,
+ * которого уже нет (ERR_NAME_NOT_RESOLVED). Вместо неё Telegram покажет обычное меню команд.
+ */
+async function hideMenuButton() {
+  try {
+    await tg("setChatMenuButton", { menu_button: { type: "commands" } });
+  } catch {
+    // не критично
+  }
+}
+
 /** Поднять туннель и поставить кнопку меню. Повторяет, пока не получится */
 async function connect(username: string): Promise<string> {
+  await hideMenuButton();
+  console.log("Кнопка «Расписание» появится, когда туннель будет готов.");
   for (let attempt = 1; ; attempt++) {
     console.log(`Поднимаю туннель Cloudflare к http://localhost:${PORT}…`);
     const url = await startTunnel();
@@ -153,7 +168,9 @@ async function main() {
   const stop = () => {
     stopping = true;
     killTunnel();
-    process.exit(0);
+    // Туннель закрыт — кнопка вела бы в никуда
+    hideMenuButton().finally(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
