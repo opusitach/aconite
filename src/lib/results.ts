@@ -5,7 +5,8 @@ import type { SportEvent } from "./types";
 /** «2:1», с пенальти — «1:1 (пен. 4:3)». Нет счёта — undefined */
 export function scoreText(e: SportEvent, m: Messages): string | undefined {
   const r = e.result;
-  if (r?.kind !== "score") return undefined;
+  // Только итог: незавершённый счёт (без победителя) мог остаться от старых версий
+  if (r?.kind !== "score" || !r.winner) return undefined;
   const base = `${r.scores[0]}:${r.scores[1]}`;
   return r.penalties ? `${base} (${m.common.pens} ${r.penalties[0]}:${r.penalties[1]})` : base;
 }

@@ -53,7 +53,7 @@ function TimezoneStep() {
 
   return (
     <main className="screen">
-      <StepHeader step={1} />
+      <StepHeader />
       <div className="hero">
         <h1 className="h1 sm">{m.onboarding.tzTitle}</h1>
         <p className="sub">{m.onboarding.tzSub}</p>
@@ -117,7 +117,7 @@ function TimezoneStep() {
         {m.onboarding.tzDst}
       </p>
 
-      <StepFooter step={1} />
+      <StepFooter />
     </main>
   );
 }

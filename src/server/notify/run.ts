@@ -26,7 +26,7 @@ export async function activeUsers(): Promise<UserRow[]> {
 }
 
 /** События, о которых может пойти речь: от начавшихся за последние сутки (их результаты
- *  приходят с опозданием — F1 обновляется раз в 6 ч) до выходных (+3 суток) */
+ *  приходят с опозданием — F1 обновляется раз в 6 ч) до +4 суток вперёд */
 export async function upcomingEvents(now = new Date(), lang: "ru" | "en" = "ru"): Promise<SportEvent[]> {
   const events = await listEvents(new Date(now.getTime() - 24 * 3600_000), new Date(now.getTime() + 4 * 24 * 3600_000), lang);
   // Демо-события (npm run demo:results) только для экранов — бот о них не пишет

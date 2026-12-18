@@ -18,7 +18,7 @@ function SportsStep() {
 
   return (
     <main className="screen">
-      <StepHeader step={2} />
+      <StepHeader />
       <div className="hero">
         <h1 className="h1 sm">{m.onboarding.sportsTitle}</h1>
         <p className="sub">{m.onboarding.sportsSub}</p>
@@ -55,7 +55,7 @@ function SportsStep() {
         })}
       </div>
 
-      <StepFooter step={2} disabled={n === 0}>
+      <StepFooter disabled={n === 0}>
         <p style={{ margin: 0, display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--muted)" }}>
           <span>{m.onboarding.chosen(n)}</span>
           <span>{m.onboarding.soonMore(soon)}</span>

@@ -49,13 +49,13 @@ interface PsMatch {
   winner_id?: number | null;
 }
 
-/** Счёт по картам в порядке участников; победитель — когда матч завершён */
+/** Итоговый счёт по картам в порядке участников — только у завершённого матча
+ *  (обновляемся раз в час, текущий счёт был бы устаревшим) */
 function resultOf(m: PsMatch, opps: PsTeam[]): ScoreResult | undefined {
-  if ((m.status !== "finished" && m.status !== "running") || opps.length !== 2 || !m.results?.length) return undefined;
+  if (m.status !== "finished" || opps.length !== 2 || !m.results?.length) return undefined;
   const score = (id: number) => m.results!.find((r) => r.team_id === id)?.score ?? 0;
   const scores: [number, number] = [score(opps[0].id), score(opps[1].id)];
-  const winner = m.status === "finished" ? (m.winner_id ? teamId(m.winner_id) : "draw") : undefined;
-  return { kind: "score", scores, ...(winner ? { winner } : {}) };
+  return { kind: "score", scores, winner: m.winner_id ? teamId(m.winner_id) : "draw" };
 }
 
 function tiers(): Set<string> {

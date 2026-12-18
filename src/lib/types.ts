@@ -57,7 +57,7 @@ export interface SportEvent {
 export interface ScoreResult {
   kind: "score";
   scores: [number, number];
-  /** id победителя или "draw"; нет — матч ещё идёт */
+  /** id победителя или "draw". Храним только итоговый счёт; без победителя — старые данные, не показываем */
   winner?: string;
   /** Серия пенальти (футбол) */
   penalties?: [number, number];
@@ -102,10 +102,9 @@ export interface Profile {
   f1All: boolean;
   digest: { enabled: boolean; time: string };
   reminders: { enabled: boolean; lead: ReminderLead };
-  weekendAnnounce: boolean;
-  /** Показывать счёт и протоколы F1 (выключено — без спойлеров, счёт по кнопке на карточке) */
+  /** Показывать счёт и протоколы F1. false — режим «Без спойлеров»: счёт по кнопке на карточке, итоги от бота не приходят */
   showScores: boolean;
-  /** Сообщение бота о результате матча выбранной команды и сессии F1 */
+  /** «Итоги матчей»: сообщение бота о результате матча выбранной команды и сессии F1 */
   resultNotify: boolean;
   /** Напоминание для конкретного события. null — выключено, отсутствует — по умолчанию */
   eventReminders: Record<string, ReminderLead | null>;

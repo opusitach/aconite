@@ -36,7 +36,7 @@ export function EventRow({ e }: { e: SportEvent }) {
       </div>
       {status === "live" && <span className="dot" aria-label={m.common.live} />}
       {score ? (
-        <span className={`score${status === "live" ? " live" : ""}`}>{score.split(" ")[0]}</span>
+        <span className="score">{score.split(" ")[0]}</span>
       ) : (
         <span className={`tag${finished ? " dim" : ""}`}>{sportTag(e, lang)}</span>
       )}
@@ -61,7 +61,7 @@ export function CompactRow({ e }: { e: SportEvent }) {
       </span>
       <span className="title">{e.sport === "f1" ? `${e.title} · ${e.shortName ?? e.tournament}` : e.title}</span>
       {status === "live" && <span className="dot" aria-label={m.common.live} />}
-      {score ? <span className={`mini-score${status === "live" ? " live" : ""}`}>{score}</span> : <span className="mini-tag">{sportTag(e, lang)}</span>}
+      {score ? <span className="mini-score">{score}</span> : <span className="mini-tag">{sportTag(e, lang)}</span>}
     </Link>
   );
 }

@@ -16,7 +16,7 @@ Aconite — Telegram-бот [@acon1te_bot](https://t.me/acon1te_bot) и мини
 
 ## Зачем
 
-Только чтобы показывать твоё расписание и присылать дайджест, напоминания и анонс выходных, которые ты включил в настройках.
+Только чтобы показывать твоё расписание и присылать дайджест, напоминания и результаты, которые ты включил в настройках.
 
 ## Где и сколько хранится
 
@@ -54,7 +54,7 @@ We do **not** receive or store your phone number, chats (bot commands are proces
 
 ## Why
 
-Only to show your schedule and send the digest, reminders and weekend preview you turned on.
+Only to show your schedule and send the digest, reminders and results you turned on.
 
 ## Where and for how long
 

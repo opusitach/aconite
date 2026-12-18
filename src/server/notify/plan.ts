@@ -6,9 +6,9 @@
  *   По умолчанию (reminders.lead) — только о матчах выбранных команд и о сессиях F1;
  *   о любом другом событии — если напоминание включено на карточке события.
  *   Иначе при «все матчи дисциплины» бот засыпал бы десятками сообщений в день.
- * - Анонс выходных: в пятницу в 18:00 — матчи субботы и воскресенья.
  * - Результат: когда у матча выбранной команды появился итоговый счёт, а у сессии F1 — протокол
- *   (победитель или поул и места твоих пилотов). Выключается в профиле (resultNotify).
+ *   (победитель или поул и места твоих пилотов). Выключается в профиле («Итоги матчей», resultNotify)
+ *   и не приходит в режиме «Без спойлеров» (showScores: false).
  *   Результаты старше RESULT_MAX_AGE_H часов после конца события не шлём.
  *
  * Окно отправки — WINDOW_MIN минут после нужного момента: если планировщик был выключен
@@ -19,12 +19,11 @@ import { matchesProfile, sportTag } from "@/lib/events";
 import { isLang, messages, plural as pluralL, type Lang } from "@/lib/i18n";
 import { isPickedRow } from "@/lib/f1-grid";
 import { f1DriverName, f1Status } from "@/lib/results";
-import { addDays, dayKey, formatDayLong, formatTime, zonedToUtc } from "@/lib/time";
+import { dayKey, formatDayLong, formatTime, zonedToUtc } from "@/lib/time";
 import type { Profile, ReminderLead, SportEvent } from "@/lib/types";
 import { escapeHtml } from "../telegram-bot";
 
 export const WINDOW_MIN = 30;
-const WEEKEND_TIME = "18:00";
 const MAX_LINES = 25;
 const RESULT_MAX_AGE_H = 12;
 
@@ -42,7 +41,6 @@ const T = {
     inMin: (m: number) => `через ${m} мин`,
     at: (t: string) => `в ${t}`,
     todayAt: (t: string) => `Сегодня в <b>${t}</b>`,
-    weekend: "Выходные",
     pens: "пен.",
     winner: (n: string) => `Победа — <b>${n}</b>`,
     pole: (n: string) => `Поул — <b>${n}</b>`,
@@ -56,7 +54,6 @@ const T = {
     inMin: (m: number) => `in ${m} min`,
     at: (t: string) => `at ${t}`,
     todayAt: (t: string) => `Today at <b>${t}</b>`,
-    weekend: "Weekend",
     pens: "pens",
     winner: (n: string) => `Winner — <b>${n}</b>`,
     pole: (n: string) => `Pole — <b>${n}</b>`,
@@ -65,7 +62,7 @@ const T = {
 };
 
 export interface Planned {
-  kind: "digest" | "reminder" | "weekend" | "result";
+  kind: "digest" | "reminder" | "result";
   /** Уникален для пользователя в пределах kind: повторно не отправится */
   key: string;
   html: string;
@@ -204,7 +201,7 @@ export function planNotifications(profile: Profile, events: SportEvent[], now: D
   }
 
   // Результаты матчей выбранных команд и сессий F1
-  if (profile.resultNotify !== false) {
+  if (profile.resultNotify !== false && profile.showScores !== false) {
     for (const e of eventsForProfile(profile, events)) {
       if (!e.result) continue;
       const mine = sportById(e.sport).wholeSeason || e.participants.some((p) => profile.teams.includes(p.id));
@@ -216,20 +213,5 @@ export function planNotifications(profile: Profile, events: SportEvent[], now: D
     }
   }
 
-  // Анонс выходных: пятница, 18:00
-  const [y, m, d] = today.split("-").map(Number);
-  const isFriday = new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 5;
-  if (profile.weekendAnnounce && isFriday) {
-    if (inWindow(now, localMoment(today, WEEKEND_TIME, tz))) {
-      const sat = addDays(today, 1), sun = addDays(today, 2);
-      const days = [sat, sun]
-        .map((k) => ({ k, list: eventsForProfile(profile, events).filter((e) => dayKey(new Date(e.startsAt), tz) === k) }))
-        .filter((d) => d.list.length);
-      if (days.length) {
-        const body = days.map((d) => `<b>${escapeHtml(formatDayLong(d.k, lang))}</b>\n${list(d.list, tz, lang)}`).join("\n\n");
-        out.push({ kind: "weekend", key: today, html: `🏟 <b>${T[lang].weekend}</b>\n\n${body}` });
-      }
-    }
-  }
   return out;
 }

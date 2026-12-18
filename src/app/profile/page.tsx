@@ -4,19 +4,30 @@ import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { REMINDER_LEADS, SPORTS } from "@/lib/catalog";
 import { LANGS } from "@/lib/i18n";
-import { isF1Pick } from "@/lib/f1-grid";
 import { offsetLabel } from "@/lib/time";
 import { Avatar, BackButton, Guard, Logo, Switch } from "@/components/ui";
 import { IconChevron, IconEdit, IconGlobe, IconPlus } from "@/components/icons";
+import type { Profile as ProfileT, Team } from "@/lib/types";
 
 const DIGEST_TIMES = ["07:00", "08:00", "09:00", "10:00", "12:00", "18:00"];
 
+/** Избранное вперемешку по дисциплинам: первый из каждой, затем второй… — чтобы в первых трёх было видно разнообразие */
+function favourites(profile: ProfileT): Team[] {
+  const bySport = SPORTS.filter((s) => profile.sports.includes(s.id)).map((s) =>
+    profile.teams.map((id) => profile.teamCache[id]).filter((t): t is Team => !!t && t.sport === s.id),
+  );
+  const out: Team[] = [];
+  for (let i = 0; bySport.some((l) => i < l.length); i++) for (const l of bySport) if (l[i]) out.push(l[i]);
+  return out;
+}
+
 function Profile() {
   const { profile, update, reset, now, user, profileStore, m } = useApp();
-  const teams = profile.teams.map((id) => profile.teamCache[id]).filter((t) => t && profile.sports.includes(t.sport));
-  // Клубы и киберспорт — основной строкой, пилоты и команды F1 — подписью (или основной, если кроме них ничего)
-  const clubs = teams.filter((t) => !isF1Pick(t!.id));
-  const f1Names = teams.filter((t) => isF1Pick(t!.id)).map((t) => t!.name);
+  // «Без спойлеров» — это showScores: false (скрывает счёт и выключает итоги от бота)
+  const noSpoilers = !profile.showScores;
+  const picks = favourites(profile);
+  const shown = picks.slice(0, 3);
+  const more = picks.length - shown.length;
 
   return (
     <main className="screen">
@@ -61,14 +72,15 @@ function Profile() {
         <Link href="/onboarding/teams" className="list">
           <span className="list-row" style={{ paddingRight: 14 }}>
             <span className="logos">
-              {teams.slice(0, 3).map((t, i) => (
-                <span key={t!.id} style={{ marginLeft: i ? -10 : 0 }}><Logo p={t!} size={30} /></span>
-              ))}
+              {shown.map((t) => <Logo key={t.id} p={t} size={30} />)}
+              {more > 0 && <span className="logo logo-more" aria-hidden="true">+{more}</span>}
             </span>
             <span className="main">
-              <b>{clubs.length ? clubs.map((t) => t!.name).join(", ") : f1Names.length ? f1Names.join(", ") : m.profile.noTeams}</b>
+              <b>
+                {shown.length ? shown.map((t) => t.name).join(", ") : m.profile.noTeams}
+                {more > 0 && <span className="muted"> +{more}</span>}
+              </b>
               {profile.sports.includes("f1") && profile.f1All && <small>{m.profile.f1All}</small>}
-              {clubs.length > 0 && f1Names.length > 0 && <small>{m.profile.f1Picks(f1Names.join(", "))}</small>}
             </span>
             <span className="muted"><IconChevron /></span>
           </span>
@@ -122,30 +134,29 @@ function Profile() {
           )}
           <div className="list-row">
             <span className="main">
-              <b>{m.profile.weekend}</b>
-              <small>{m.profile.weekendSub}</small>
-            </span>
-            <Switch label={m.profile.weekend} checked={profile.weekendAnnounce} onChange={(v) => update({ weekendAnnounce: v })} />
-          </div>
-          <div className="list-row">
-            <span className="main">
               <b>{m.profile.resultNotify}</b>
-              <small>{m.profile.resultNotifySub}</small>
+              <small>{noSpoilers ? m.profile.resultNotifyOff : m.profile.resultNotifySub}</small>
             </span>
-            <Switch label={m.profile.resultNotify} checked={profile.resultNotify} onChange={(v) => update({ resultNotify: v })} />
+            {/* Без спойлеров бот итоги не присылает — переключатель неактивен */}
+            <Switch
+              label={m.profile.resultNotify}
+              checked={profile.resultNotify && !noSpoilers}
+              disabled={noSpoilers}
+              onChange={(v) => update({ resultNotify: v })}
+            />
           </div>
         </div>
       </div>
 
       <div className="section">
-        <span className="label">{m.profile.scores}</span>
+        <span className="label">{m.profile.viewing}</span>
         <div className="list">
           <div className="list-row">
             <span className="main">
-              <b>{m.profile.showScores}</b>
-              <small>{m.profile.showScoresSub}</small>
+              <b>{m.profile.noSpoilers}</b>
+              <small>{m.profile.noSpoilersSub}</small>
             </span>
-            <Switch label={m.profile.showScores} checked={profile.showScores} onChange={(v) => update({ showScores: v })} />
+            <Switch label={m.profile.noSpoilers} checked={noSpoilers} onChange={(v) => update({ showScores: !v })} />
           </div>
         </div>
       </div>

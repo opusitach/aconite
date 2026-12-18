@@ -14,7 +14,8 @@ function Tomorrow() {
   const { profile, myEvents, eventsLoading, now, m, lang } = useApp();
   const key = addDays(dayKey(now, profile.tz), 1);
   const list = myEvents.filter((e) => dayKey(new Date(e.startsAt), profile.tz) === key);
-  const main = list.find((e) => e.sport === "f1") ?? list[0];
+  // Ближайшее завтра — первое по времени (myEvents уже отсортированы по началу)
+  const main = list[0];
   const rest = list.filter((e) => e !== main);
 
   // Дисциплины без событий завтра — подсказка, когда сыграют «мои»

@@ -83,23 +83,22 @@ interface FdMatch {
   };
 }
 
-const LIVE = new Set(["IN_PLAY", "PAUSED", "LIVE"]);
 
 /** Счёт: итоговый после матча, текущий — во время (если тариф его отдаёт). До начала — нет. */
 function resultOf(m: FdMatch): ScoreResult | undefined {
   const ft = m.score?.fullTime;
   if (!ft || ft.home == null || ft.away == null) return undefined;
-  if (m.status !== "FINISHED" && !LIVE.has(m.status)) return undefined;
+  // Только итоговый счёт: источник обновляется раз в несколько часов, текущий был бы устаревшим
+  if (m.status !== "FINISHED") return undefined;
   const pen = m.score?.penalties;
   const winner =
-    m.status !== "FINISHED" ? undefined
-    : m.score?.winner === "HOME_TEAM" ? teamId(m.homeTeam.id!)
+    m.score?.winner === "HOME_TEAM" ? teamId(m.homeTeam.id!)
     : m.score?.winner === "AWAY_TEAM" ? teamId(m.awayTeam.id!)
     : "draw";
   return {
     kind: "score",
     scores: [ft.home, ft.away],
-    ...(winner ? { winner } : {}),
+    winner,
     ...(pen && pen.home != null && pen.away != null && m.score?.duration === "PENALTY_SHOOTOUT" ? { penalties: [pen.home, pen.away] as [number, number] } : {}),
   };
 }
