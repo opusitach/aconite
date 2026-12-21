@@ -55,6 +55,19 @@ async function ensure(getMethod: string, field: string, setMethod: string, value
 }
 
 /** Возвращает, что поменялось — для строчки в логе планировщика */
+/**
+ * На сервере с постоянным адресом (APP_URL) кнопку «Расписание» ставит worker.
+ * Без APP_URL кнопкой управляет туннель (npm run tg) — тут её не трогаем.
+ */
+async function ensureMenuButton(): Promise<boolean> {
+  const url = process.env.APP_URL?.trim().replace(/\/$/, "");
+  if (!url) return false;
+  const btn = await tg<{ type: string; text?: string; web_app?: { url: string } }>("getChatMenuButton");
+  if (btn.type === "web_app" && btn.text === "Расписание" && btn.web_app?.url.replace(/\/$/, "") === url) return false;
+  await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Расписание", web_app: { url } } });
+  return true;
+}
+
 export async function syncBotProfile(): Promise<string[]> {
   const changed: string[] = [];
   if (await ensure("getMyName", "name", "setMyName", NAME)) changed.push("имя");
@@ -63,5 +76,6 @@ export async function syncBotProfile(): Promise<string[]> {
     if (await ensure("getMyShortDescription", "short_description", "setMyShortDescription", t.about, lang)) changed.push(`about (${tag})`);
     if (await ensure("getMyDescription", "description", "setMyDescription", t.description, lang)) changed.push(`описание (${tag})`);
   }
+  if (await ensureMenuButton()) changed.push("кнопка «Расписание»");
   return changed;
 }
