@@ -106,6 +106,8 @@ export interface Profile {
   showScores: boolean;
   /** «Итоги матчей»: сообщение бота о результате матча выбранной команды и сессии F1 */
   resultNotify: boolean;
+  /** Тема оформления: светлая, тёмная или по времени суток (src/lib/theme.ts) */
+  theme: "light" | "dark" | "auto";
   /** Напоминание для конкретного события. null — выключено, отсутствует — по умолчанию */
   eventReminders: Record<string, ReminderLead | null>;
 }

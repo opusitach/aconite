@@ -5,10 +5,12 @@ import { useApp } from "@/lib/store";
 import { REMINDER_LEADS, SPORTS } from "@/lib/catalog";
 import { LANGS } from "@/lib/i18n";
 import { offsetLabel } from "@/lib/time";
+import { DARK_FROM, DARK_TO, THEME_PREFS } from "@/lib/theme";
 import { Avatar, BackButton, Guard, Logo, Switch } from "@/components/ui";
 import { IconChevron, IconEdit, IconGlobe, IconPlus } from "@/components/icons";
 import type { Profile as ProfileT, Team } from "@/lib/types";
 
+const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 const DIGEST_TIMES = ["07:00", "08:00", "09:00", "10:00", "12:00", "18:00"];
 
 /** Избранное вперемешку по дисциплинам: первый из каждой, затем второй… — чтобы в первых трёх было видно разнообразие */
@@ -159,6 +161,28 @@ function Profile() {
             <Switch label={m.profile.noSpoilers} checked={noSpoilers} onChange={(v) => update({ showScores: !v })} />
           </div>
         </div>
+      </div>
+
+      <div className="section">
+        <span className="label">{m.profile.theme}</span>
+        <div className="chips" role="radiogroup" aria-label={m.profile.theme}>
+          {THEME_PREFS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              className="chip"
+              aria-pressed={profile.theme === t}
+              aria-checked={profile.theme === t}
+              onClick={() => update({ theme: t })}
+            >
+              {m.profile.themeOpt[t]}
+            </button>
+          ))}
+        </div>
+        <p className="note">
+          {profile.theme === "auto" ? m.profile.themeSub.auto(hh(DARK_FROM), hh(DARK_TO)) : m.profile.themeSub[profile.theme]}
+        </p>
       </div>
 
       <div className="section">

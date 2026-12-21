@@ -8,6 +8,7 @@ import { getWebApp, type TelegramUser } from "./telegram";
 import { matchesProfile } from "./events";
 import { isAvailable } from "./catalog";
 import { detectLang, isLang, messages, type Lang, type Messages } from "./i18n";
+import { isThemePref, resolveTheme, THEME_BG, type Theme } from "./theme";
 
 const STORAGE_KEY = "aconite.profile.v1";
 /** Сколько ждать профиль с сервера при открытии в Telegram, прежде чем показать локальный */
@@ -23,6 +24,7 @@ function normalizeProfile(saved: Partial<Profile>): Profile {
   if (saved.sports) saved.sports = saved.sports.filter(isAvailable);
   // Профили до появления английского: язык по устройству
   if (!isLang(saved.lang)) saved.lang = deviceLang();
+  if (!isThemePref(saved.theme)) delete saved.theme;
   return { ...defaultProfile(), ...saved };
 }
 
@@ -73,6 +75,7 @@ export function defaultProfile(): Profile {
     showScores: true,
     resultNotify: true,
     eventReminders: {},
+    theme: "light",
   };
 }
 
@@ -90,6 +93,8 @@ interface Ctx {
   profileStore: "server" | "local";
   events: SportEvent[];
   eventsLoading: boolean;
+  /** Тема, которая сейчас на экране (для «по времени суток» — по часам) */
+  theme: Theme;
   /** События, отфильтрованные по профилю */
   myEvents: SportEvent[];
   now: Date;
@@ -125,9 +130,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       wa.ready();
       wa.expand();
       try {
-        wa.setHeaderColor("#EAE8E4");
-        wa.setBackgroundColor("#EAE8E4");
-        wa.setBottomBarColor?.("#EAE8E4");
         wa.disableVerticalSwipes?.();
       } catch {}
       // Профиль живёт в Telegram-аккаунте: сервер узнаёт пользователя по подписанному initData.
@@ -204,6 +206,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = profile.lang;
   }, [profile.lang]);
 
+  // Тема: атрибут на <html> (палитра в globals.css), шапка и нижняя панель Telegram, meta theme-color.
+  // now тикает раз в 30 сек — в режиме «по времени суток» тема переключится сама.
+  const theme = resolveTheme(profile.theme, profile.tz, now);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") root.dataset.theme = "dark";
+    else delete root.dataset.theme;
+    const bg = THEME_BG[theme];
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+    const wa = getWebApp();
+    if (!wa) return;
+    try {
+      wa.setHeaderColor(bg);
+      wa.setBackgroundColor(bg);
+      wa.setBottomBarColor?.(bg);
+    } catch {}
+  }, [theme]);
+
   // Названия выбранных команд хранятся в профиле (teamCache) — при смене языка обновляем их
   const teamsLangRef = useRef<string>("");
   useEffect(() => {
@@ -248,10 +268,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
-      ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now,
+      ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now, theme,
       lang: profile.lang, m: messages(profile.lang),
     }),
-    [ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now],
+    [ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now, theme],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
