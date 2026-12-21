@@ -6,7 +6,9 @@
 
 Нужны Node.js 22+ и Docker Desktop.
 
-**Каждый день — одна команда:** `npm run up`. Сама откроет Docker Desktop, если он закрыт, поднимет базу, применит миграции и запустит в одном окне приложение, worker и туннель Telegram (строки помечены `[app]`, `[worker]`, `[tg]`; упавшую часть перезапускает). Остановить всё — Ctrl+C. Ниже — первая настройка и запуск по отдельности.
+**Рабочий Aconite (бот и приложение для пользователей) живёт на сервере** — см. «Сервер» ниже. На компьютере — только локальная версия для проверки изменений.
+
+**Локальная проверка — одна команда:** `npm run up`. Сама откроет Docker Desktop, если он закрыт, поднимет базу, применит миграции, запустит приложение и откроет http://localhost:3000 в браузере. Бот и туннель при этом **не** запускаются: локальный worker отвечал бы в том же боте, что и сервер, а туннель перебивал бы кнопку «Расписание». Поэтому `npm run worker` и `npm run tg` на компьютере не запускай, пока работает сервер. Остановить — Ctrl+C. Ниже — первая настройка и запуск по отдельности.
 
 ```bash
 npm install
@@ -23,7 +25,21 @@ npm run dev                  # http://localhost:3000
 
 В обычном браузере приложение работает без Telegram (имя пользователя — заглушка «A»). Сбросить онбординг можно внизу экрана «Профиль».
 
-## Как открыть в Telegram
+## Сервер
+
+Aconite работает на сервере (Ubuntu): PostgreSQL в Docker, приложение (`npm run start`) и worker (`npm run worker`) — службы systemd `aconite-app` и `aconite-worker`, HTTPS — Caddy на адресе вида `https://<ip-через-дефисы>.sslip.io`. Этот адрес записан в `APP_URL` в `.env.local` сервера, и worker сам ставит на него кнопку «Расписание». Туннель на сервере не нужен.
+
+Обновить сервер после push на GitHub:
+
+```bash
+cd ~/aconite && git pull && npm ci && npm run db:migrate && npm run build && sudo systemctl restart aconite-app aconite-worker
+```
+
+Логи: `journalctl -u aconite-worker -f`, `journalctl -u aconite-app -f`.
+
+## Как открыть в Telegram без сервера (туннель)
+
+Нужно, только если сервера нет: тогда Aconite работает с компьютера через временный туннель.
 
 1. Создай бота у @BotFather и впиши его токен в `.env.local` (`TELEGRAM_BOT_TOKEN`). Тогда `/api/auth/telegram` проверяет подпись `initData`.
 2. Один раз установи cloudflared: `winget install -e --id Cloudflare.cloudflared` (потом открой новое окно PowerShell).
