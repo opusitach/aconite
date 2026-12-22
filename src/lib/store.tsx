@@ -28,15 +28,22 @@ function normalizeProfile(saved: Partial<Profile>): Profile {
   return { ...defaultProfile(), ...saved };
 }
 
-/** Профиль пользователя Telegram на сервере. undefined — сервер недоступен, null — профиля ещё нет. */
-async function fetchServerProfile(initData: string): Promise<Profile | null | undefined> {
+interface ServerProfile {
+  /** null — профиля ещё нет или его удалили через бота */
+  profile: Profile | null;
+  /** Метка записи: «создание.правка ботом» — меняется, если профиль удалили или изменили через бота */
+  rev: string;
+}
+
+/** Профиль пользователя Telegram на сервере. undefined — сервер недоступен. */
+async function fetchServerProfile(initData: string): Promise<ServerProfile | undefined> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), SERVER_TIMEOUT_MS);
   try {
     const res = await fetch("/api/profile", { headers: { authorization: `tma ${initData}` }, signal: ctrl.signal });
     if (!res.ok) return undefined;
-    const data = (await res.json()) as { profile: Partial<Profile> | null };
-    return data.profile ? normalizeProfile(data.profile) : null;
+    const data = (await res.json()) as { profile: Partial<Profile> | null; rev: string };
+    return { profile: data.profile ? normalizeProfile(data.profile) : null, rev: data.rev };
   } catch {
     return undefined;
   } finally {
@@ -44,13 +51,23 @@ async function fetchServerProfile(initData: string): Promise<Profile | null | un
   }
 }
 
-function putServerProfile(initData: string, profile: Profile, keepalive = false) {
+/** Поля профиля, которые пользователь поменял здесь по сравнению с последним сохранённым (JSON) */
+function changedFields(savedJson: string, profile: Profile): Partial<Profile> {
+  if (!savedJson) return {};
+  const saved = JSON.parse(savedJson) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(profile).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(saved[k])),
+  ) as Partial<Profile>;
+}
+
+/** true — сервер отказал: профиль удалили или изменили через бота, пока приложение было открыто */
+function putServerProfile(initData: string, profile: Profile, rev: string, keepalive = false): Promise<boolean> {
   return fetch("/api/profile", {
     method: "PUT",
     headers: { "content-type": "application/json", authorization: `tma ${initData}` },
-    body: JSON.stringify({ profile }),
+    body: JSON.stringify({ profile, rev }),
     keepalive,
-  }).catch(() => {});
+  }).then((r) => r.status === 409, () => false);
 }
 
 /** Профиль по умолчанию: футбол, F1 и CS2 без выбранных команд (показываются все матчи дисциплины). */
@@ -111,9 +128,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const initDataRef = useRef("");
   /** Последний профиль, который сервер уже знает (JSON) — чтобы не отправлять одно и то же */
   const sentRef = useRef("");
+  const revRef = useRef("");
   const [events, setEvents] = useState<SportEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
+
+  // В Telegram главный — сервер. Нет профиля там — начинаем с чистого, а не с копии из браузера:
+  // иначе удалённый через /delete профиль возвращался бы при первом же открытии приложения.
+  const applyServer = useCallback((server: ServerProfile) => {
+    revRef.current = server.rev;
+    sentRef.current = server.profile ? JSON.stringify(server.profile) : "";
+    setProfile(server.profile ?? defaultProfile());
+  }, []);
+
+  /**
+   * Не удалили и не изменили ли профиль через бота, пока приложение было открыто или свёрнуто.
+   * mine — правки отсюда, которые сервер не принял: если профиль не удалён, накладываем их поверх нового.
+   */
+  const checkServer = useCallback(async (mine: Partial<Profile> = {}) => {
+    const initData = initDataRef.current;
+    if (!initData) return;
+    const server = await fetchServerProfile(initData);
+    if (!server || server.rev === revRef.current) return;
+    const sameRecord = server.rev.split(".")[0] === revRef.current.split(".")[0];
+    applyServer(server);
+    if (sameRecord && server.profile && Object.keys(mine).length) setProfile({ ...server.profile, ...mine });
+  }, [applyServer]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void checkServer();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    // Telegram на компьютере: окно приложения видно рядом с чатом, меняется только фокус
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [checkServer]);
 
   // Загрузка профиля + инициализация Telegram
   useEffect(() => {
@@ -140,12 +193,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (server !== undefined) {
           initDataRef.current = initData;
           setProfileStore("server");
-          if (server) {
-            sentRef.current = JSON.stringify(server);
-            setProfile(server);
-          }
-          // Профиля на сервере ещё нет — переносим туда настроенный в этом браузере
-          // (дальше это сделает эффект сохранения)
+          applyServer(server);
         }
         setReady(true);
       });
@@ -154,7 +202,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     }
     setReady(true);
-  }, []);
+  }, [applyServer]);
 
   // Сохранение: в браузер сразу, на сервер — с небольшой паузой
   useEffect(() => {
@@ -165,8 +213,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (profileStore !== "server" || !initData || json === sentRef.current) return;
     const send = (keepalive = false) => {
       if (json === sentRef.current) return;
+      const saved = sentRef.current;
       sentRef.current = json;
-      putServerProfile(initData, profile, keepalive);
+      void putServerProfile(initData, profile, revRef.current, keepalive).then((stale) => {
+        if (stale) void checkServer(changedFields(saved, profile));
+      });
     };
     const timer = setTimeout(send, SAVE_DEBOUNCE_MS);
     // Если приложение закрывают до истечения паузы — успеть отправить
@@ -179,7 +230,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timer);
       window.removeEventListener("pagehide", flush);
     };
-  }, [ready, profile, profileStore]);
+  }, [ready, profile, profileStore, checkServer]);
 
   // Тикаем раз в 30 сек — обратный отсчёт и статусы live.
   useEffect(() => {

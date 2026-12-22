@@ -39,6 +39,9 @@ const T = {
     inH: (h: number) => `через ${h} ч`,
     in1h: (m: number) => `через 1 ч${m >= 5 ? ` ${m} мин` : ""}`,
     inMin: (m: number) => `через ${m} мин`,
+    inD: (d: number, h: number) => `через ${d} ${pluralL("ru", d, ["день", "дня", "дней"])}${h ? ` ${h} ч` : ""}`,
+    inHM: (h: number, m: number) => `через ${h} ч${m ? ` ${m} мин` : ""}`,
+    sameTime: "В это же время",
     at: (t: string) => `в ${t}`,
     todayAt: (t: string) => `Сегодня в <b>${t}</b>`,
     pens: "пен.",
@@ -52,6 +55,9 @@ const T = {
     inH: (h: number) => `in ${h} h`,
     in1h: (m: number) => `in 1 h${m >= 5 ? ` ${m} min` : ""}`,
     inMin: (m: number) => `in ${m} min`,
+    inD: (d: number, h: number) => `in ${d} ${d === 1 ? "day" : "days"}${h ? ` ${h} h` : ""}`,
+    inHM: (h: number, m: number) => `in ${h} h${m ? ` ${m} min` : ""}`,
+    sameTime: "At the same time",
     at: (t: string) => `at ${t}`,
     todayAt: (t: string) => `Today at <b>${t}</b>`,
     pens: "pens",
@@ -110,6 +116,30 @@ export function digestText(profile: Profile, events: SportEvent[], key: string, 
   );
   if (!today.length) return null;
   return `☀️ <b>${escapeHtml(formatDayLong(key, lang))}</b> — ${T[lang].events(today.length)}\n\n${list(today, tz, lang)}`;
+}
+
+/** Ближайшее ещё не начавшееся событие профиля (команда /next) и другие с тем же временем начала */
+export function nextEvent(profile: Profile, events: SportEvent[], now: Date): { html: string; eventId: string } | null {
+  const tz = profile.tz;
+  const lang = langOf(profile);
+  const t = T[lang];
+  const future = eventsForProfile(profile, events).filter((e) => e.status !== "postponed" && new Date(e.startsAt) > now);
+  const e = future[0];
+  if (!e) return null;
+  const start = new Date(e.startsAt);
+  const min = Math.max(1, Math.round((start.getTime() - now.getTime()) / 60_000));
+  const when =
+    min >= 1440 ? t.inD(Math.floor(min / 1440), Math.floor((min % 1440) / 60)) : min >= 60 ? t.inHM(Math.floor(min / 60), min % 60) : t.inMin(min);
+  const title = e.sport === "f1" ? `${e.shortName ?? e.tournament}: ${e.title}` : e.title;
+  const sub = [messages(lang).sports[e.sport]?.name ?? sportById(e.sport).name, e.tournament, e.stage].filter(Boolean).join(" · ");
+  const same = future.slice(1).filter((x) => x.startsAt === e.startsAt);
+  const html = [
+    `⏭ <b>${escapeHtml(title)}</b> — ${when}`,
+    `${escapeHtml(formatDayLong(dayKey(start, tz), lang))}, <b>${formatTime(start, tz)}</b>`,
+    escapeHtml(sub),
+    ...(same.length ? ["", `${t.sameTime}:`, list(same, tz, lang)] : []),
+  ].join("\n");
+  return { html, eventId: e.id };
 }
 
 function leadFor(profile: Profile, e: SportEvent): ReminderLead | null {

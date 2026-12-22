@@ -6,7 +6,7 @@
  * планировщик не дёргает всё заново, а продолжает по расписанию. После ошибки — повтор через 15 мин.
  * Источники обновляются по очереди, не одновременно.
  *
- * Здесь же работает бот: отвечает на команды (/start, /today, /help) и раз в минуту
+ * Здесь же работает бот: отвечает на команды (/start, /today, /next, /mute, /language, /help…) и раз в минуту
  * рассылает дайджесты, напоминания и результаты (src/server/notify).
  * Запуск: npm run worker. Должен быть запущен ровно один экземпляр.
  */
@@ -93,7 +93,7 @@ async function main() {
     console.log(`  ${s.adapter.source.padEnd(18)} каждые ${every(s.intervalMin).padEnd(6)} следующее обновление: ${next}`);
   }
   if (hasBot) {
-    console.log("  Бот: команды /start, /today, /help; уведомления проверяются каждую минуту");
+    console.log("  Бот: команды /start, /today, /next, /mute, /language, /help; уведомления проверяются каждую минуту");
     void runBot(() => !stopping, log);
     await pruneNotifications().catch(() => {});
     await notify();

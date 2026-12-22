@@ -16,11 +16,12 @@ interface UserRow {
   profile: Profile;
 }
 
-/** Пользователи, которым можно писать: с профилем и не заблокировавшие бота */
+/** Пользователи, которым можно писать: с профилем, не заблокировавшие бота и без паузы (/mute) */
 export async function activeUsers(): Promise<UserRow[]> {
   const { rows } = await db().query<UserRow>(
     `SELECT telegram_id, profile FROM users
-     WHERE profile IS NOT NULL AND blocked_at IS NULL AND (profile->>'onboarded')::boolean`,
+     WHERE profile IS NOT NULL AND blocked_at IS NULL AND (profile->>'onboarded')::boolean
+       AND (muted_until IS NULL OR muted_until <= now())`,
   );
   return rows;
 }
@@ -30,6 +31,12 @@ export async function activeUsers(): Promise<UserRow[]> {
 export async function upcomingEvents(now = new Date(), lang: "ru" | "en" = "ru"): Promise<SportEvent[]> {
   const events = await listEvents(new Date(now.getTime() - 24 * 3600_000), new Date(now.getTime() + 4 * 24 * 3600_000), lang);
   // Демо-события (npm run demo:results) только для экранов — бот о них не пишет
+  return events.filter((e) => !e.id.startsWith("demo-"));
+}
+
+/** События для /next: источники отдают матчи на 3 недели вперёд, F1 — весь сезон, между сезонами пауза до 4 месяцев */
+export async function futureEvents(now: Date, lang: "ru" | "en"): Promise<SportEvent[]> {
+  const events = await listEvents(now, new Date(now.getTime() + 150 * 24 * 3600_000), lang);
   return events.filter((e) => !e.id.startsWith("demo-"));
 }
 
@@ -46,12 +53,18 @@ export async function openButtons(eventId?: string, lang: "ru" | "en" = "ru"): P
   return [[{ text, web_app: { url } }]];
 }
 
-async function deliver(userId: number, n: Planned, lang: "ru" | "en"): Promise<"sent" | "dup" | "blocked" | "failed"> {
-  const { rowCount } = await db().query(
-    "INSERT INTO notifications (user_id, kind, key) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-    [userId, n.kind, n.key],
-  );
-  if (!rowCount) return "dup";
+async function deliver(userId: number, n: Planned, lang: "ru" | "en"): Promise<"sent" | "dup" | "blocked" | "failed" | "deleted"> {
+  try {
+    const { rowCount } = await db().query(
+      "INSERT INTO notifications (user_id, kind, key) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+      [userId, n.kind, n.key],
+    );
+    if (!rowCount) return "dup";
+  } catch (err) {
+    // Нарушен внешний ключ: пользователь удалил профиль, пока шёл проход. Остальным рассылку не срываем
+    if ((err as { code?: string }).code === "23503") return "deleted";
+    throw err;
+  }
   try {
     await sendMessage(userId, n.html, await openButtons(n.eventId, lang));
     return "sent";
@@ -98,6 +111,7 @@ export async function notifyTick(now = new Date()): Promise<TickStats> {
       const r = await deliver(id, n, langOf(u.profile));
       if (r === "sent") stats.sent++;
       if (r === "failed") stats.failed++;
+      if (r === "deleted") break;
       if (r === "blocked") {
         stats.blocked++;
         break;

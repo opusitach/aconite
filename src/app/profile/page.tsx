@@ -204,9 +204,11 @@ function Profile() {
         </div>
       </div>
 
+      {/* После сброса на онбординг переводит Guard. Без перезагрузки страницы: она могла бы
+          прочитать с сервера старый профиль раньше, чем туда сохранится сброшенный */}
       <p className="dev-bar">
         {profileStore === "server" ? m.profile.storeServer : m.profile.storeLocal}
-        <button type="button" onClick={() => { localStorage.clear(); reset(); location.href = "/onboarding/timezone"; }}>
+        <button type="button" onClick={reset}>
           {m.profile.resetOnboarding}
         </button>
       </p>

@@ -41,6 +41,8 @@ export interface InlineButton {
   text: string;
   web_app?: { url: string };
   url?: string;
+  /** Нажатие придёт боту как callback_query с этими данными */
+  callback_data?: string;
 }
 
 /** Отправить сообщение (HTML). При лимите Telegram (429) ждёт и повторяет один раз. */
@@ -60,6 +62,17 @@ export async function sendMessage(chatId: number, html: string, buttons?: Inline
       await tg("sendMessage", body);
     } else throw err;
   }
+}
+
+/** Заменить текст своего сообщения; прежние кнопки под ним исчезают */
+export async function editMessage(chatId: number, messageId: number, html: string, buttons?: InlineButton[][]): Promise<void> {
+  await tg("editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    text: html,
+    parse_mode: "HTML",
+    ...(buttons?.length ? { reply_markup: { inline_keyboard: buttons } } : {}),
+  });
 }
 
 let appUrlCache: { url: string | null; at: number } | undefined;

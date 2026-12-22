@@ -33,20 +33,19 @@ function guard(req: NextRequest) {
   return { user: auth.user };
 }
 
-/** GET /api/profile — профиль пользователя Telegram (null, если ещё не сохранялся). Заодно регистрирует пользователя. */
+/** GET /api/profile — профиль пользователя Telegram (null, если ещё не сохранялся или удалён) и метка записи rev. Заодно регистрирует пользователя. */
 export async function GET(req: NextRequest) {
   const g = guard(req);
   if (g.error) return g.error;
   try {
-    const profile = await touchUser(g.user);
-    return NextResponse.json({ profile });
+    return NextResponse.json(await touchUser(g.user));
   } catch (err) {
     console.error("[profile] GET:", err instanceof Error ? err.message || err.name : err);
     return NextResponse.json({ error: "db error" }, { status: 503 });
   }
 }
 
-/** PUT /api/profile — сохранить профиль целиком. */
+/** PUT /api/profile — сохранить профиль целиком. 409 — профиль удалили или изменили через бота, пока приложение было открыто. */
 export async function PUT(req: NextRequest) {
   const g = guard(req);
   if (g.error) return g.error;
@@ -59,10 +58,10 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "bad json" }, { status: 400 });
   }
   const profile = isObj(body) ? body.profile : undefined;
+  const rev = isObj(body) && typeof body.rev === "string" ? body.rev : undefined;
   if (!looksLikeProfile(profile)) return NextResponse.json({ error: "bad profile" }, { status: 400 });
   try {
-    await touchUser(g.user);
-    await saveProfile(g.user.id, profile);
+    if (!(await saveProfile(g.user.id, profile, rev))) return NextResponse.json({ error: "stale" }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[profile] PUT:", err instanceof Error ? err.message || err.name : err);

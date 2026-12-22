@@ -70,7 +70,7 @@ export async function listEvents(from: Date, to: Date, lang: Lang = "ru"): Promi
   const { rows } = await db().query<EventRow>(
     `SELECT ${COLS} FROM events
      WHERE starts_at < $2 AND starts_at + make_interval(mins => duration_min) > $1
-     ORDER BY starts_at`,
+     ORDER BY starts_at, id`,
     [from, to],
   );
   return withLogos(rows.map((r) => rowToEvent(r, lang)));
