@@ -2,7 +2,7 @@ import type { Lang } from "./i18n";
 import type { Profile, Team } from "./types";
 
 /**
- * Состав Формулы 1, внесённый вручную по formula1.com (сезон 2026; номера — Jolpica-F1).
+ * Состав Формулы 1, внесённый вручную по formula1.com (сезон 2026).
  * Сессии F1 общие для всего пелотона, поэтому пилоты и команды не участники событий:
  * выбор показывает F1 в расписании и отмечает «твоих» в карточке сессии.
  * Обновлять при смене состава (обычно к сезону): поменять пилотов в F1_DRIVERS.
@@ -86,13 +86,25 @@ const JOLPICA_DRIVER: Record<string, string> = {
   rafael_camara: "camara",
 };
 
-/** Пилот из протокола Jolpica → запись состава (имя на языке, фото, цвет команды) */
-export function f1DriverByJolpica(driverId: string, lang: Lang): Team | undefined {
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ f1 team$/, "").trim();
+
+/** Фамилия из OpenF1 («PEREZ») → наш id пилота; не из состава — фамилия как id */
+export function f1DriverIdByLastName(last: string): string {
+  return F1_DRIVERS.find((d) => plain(d.en.split(" ").pop()!) === plain(last))?.id ?? plain(last).replace(/[^a-z0-9]+/g, "_");
+}
+
+/** Название команды из OpenF1 → наш id; незнакомая — как есть, оно же попадёт на экран */
+export function f1TeamIdByName(name: string): string {
+  return F1_TEAMS.find((t) => plain(t.en) === plain(name))?.id ?? name;
+}
+
+/** Пилот из протокола → запись состава (имя на языке, фото, цвет команды) */
+export function f1DriverByResult(driverId: string, lang: Lang): Team | undefined {
   return f1PickById(DRIVER_PREFIX + (JOLPICA_DRIVER[driverId] ?? driverId), lang);
 }
 
-/** Команда по constructorId Jolpica (у нас те же id) */
-export function f1TeamByJolpica(constructorId: string, lang: Lang): Team | undefined {
+/** Команда из протокола (id те же, что constructorId в Jolpica) */
+export function f1TeamByResult(constructorId: string, lang: Lang): Team | undefined {
   return f1PickById(TEAM_PREFIX + constructorId, lang);
 }
 

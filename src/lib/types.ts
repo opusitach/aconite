@@ -66,12 +66,12 @@ export interface ScoreResult {
 /** Строка протокола F1 */
 export interface F1ResultRow {
   pos: number;
-  /** driverId Jolpica — по нему находим пилота в составе (src/lib/f1-grid.ts) */
+  /** Наш id пилота или driverId Jolpica — по нему находим пилота в составе (src/lib/f1-grid.ts) */
   driver: string;
   code: string;
   /** Имя из источника (латиницей) — на случай пилота не из состава */
   name: string;
-  /** constructorId Jolpica */
+  /** Наш id команды (совпадает с constructorId Jolpica) */
   team: string;
   /** Время/отставание гонки или лучший круг квалификации */
   time?: string;

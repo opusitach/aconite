@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { f1DriverByJolpica, f1TeamByJolpica, isF1Pick, isPickedRow } from "@/lib/f1-grid";
+import { f1DriverByResult, f1TeamByResult, isF1Pick, isPickedRow } from "@/lib/f1-grid";
 import { f1DriverName, f1Status, scoreText } from "@/lib/results";
 import type { F1Result } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { cityForTz, REMINDER_LEADS } from "@/lib/catalog";
-import { eventStatus, eventSubtitle } from "@/lib/events";
+import { eventStatus, eventSubtitle, isOff } from "@/lib/events";
 import { dayKey, formatDayLong, formatDuration, formatTime, offsetLabel } from "@/lib/time";
 import { getWebApp, haptic } from "@/lib/telegram";
-import { BackButton, Guard, Logo } from "@/components/ui";
+import { BackButton, Guard, LoadError, Logo } from "@/components/ui";
 import { useReminder } from "@/components/event-rows";
 import { IconCalendar } from "@/components/icons";
 import type { SportEvent } from "@/lib/types";
@@ -20,6 +20,8 @@ function EventView({ e }: { e: SportEvent }) {
   const lead = useReminder(e);
   const start = new Date(e.startsAt);
   const status = eventStatus(e, now);
+  // Перенесено или отменено: прежнее время зачёркнуто, начало и календарь не предлагаем
+  const off = isOff(e);
   const sportName = m.sports[e.sport].name;
   // «Показывать счёт» выключен — результат скрыт, пока не нажмёшь «Показать»
   const [revealed, setRevealed] = useState(false);
@@ -28,7 +30,7 @@ function EventView({ e }: { e: SportEvent }) {
   // Выбранные пилоты и команды F1 — сессия общая для всех, поэтому показываем их отдельной строкой
   const f1Mine = profile.teams.filter(isF1Pick).map((id) => profile.teamCache[id]?.name).filter(Boolean);
   const countdown =
-    status === "scheduled" ? m.event.in(formatDuration(start.getTime() - now.getTime(), lang)) : status === "live" ? m.event.onAir : m.event.finished;
+    status === "scheduled" ? m.event.in(formatDuration(start.getTime() - now.getTime(), lang)) : status === "live" ? m.event.onAir : m.event.status[status].toUpperCase();
 
   const setLead = (id: (typeof REMINDER_LEADS)[number]["id"]) => {
     haptic();
@@ -61,7 +63,7 @@ function EventView({ e }: { e: SportEvent }) {
             </div>
             <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, paddingTop: 6 }}>
               {/* Есть счёт — он вместо времени начала */}
-              <span className="num" style={{ fontSize: 60 }}>{score ? score.split(" ")[0] : formatTime(start, profile.tz)}</span>
+              <span className={`num${off ? " off-time" : ""}`} style={{ fontSize: 60 }}>{score ? score.split(" ")[0] : formatTime(start, profile.tz)}</span>
               {score?.includes(" ") && <span className="kicker" style={{ fontSize: 11 }}>{score.slice(score.indexOf(" ") + 1)}</span>}
               <span className="kicker" style={{ fontSize: 11 }}>{countdown}</span>
             </span>
@@ -76,11 +78,11 @@ function EventView({ e }: { e: SportEvent }) {
               <span className="kicker" style={{ fontSize: 11 }}>{countdown}</span>
               <span className="h2">{e.title}</span>
             </span>
-            <span className="num" style={{ fontSize: 60 }}>{formatTime(start, profile.tz)}</span>
+            <span className={`num${off ? " off-time" : ""}`} style={{ fontSize: 60 }}>{formatTime(start, profile.tz)}</span>
           </h1>
         )}
         <p className="event-date">
-          {formatDayLong(dayKey(start, profile.tz), lang)} · {m.event.status[status]}
+          {formatDayLong(dayKey(start, profile.tz), lang)} · {status === "postponed" ? m.event.noNewDate : m.event.status[status]}
         </p>
       </div>
 
@@ -93,11 +95,13 @@ function EventView({ e }: { e: SportEvent }) {
 
       <div className="list">
         <div className="kv"><span>{m.event.tournament}</span><span>{eventSubtitle(e)}</span></div>
-        <div className="kv">
-          <span>{m.event.startYou}</span>
-          <span>{formatTime(start, profile.tz)} · {cityForTz(profile.tz, lang)}, {offsetLabel(profile.tz, start)}</span>
-        </div>
-        {e.venue.city && e.venue.tz !== profile.tz && (
+        {!off && (
+          <div className="kv">
+            <span>{m.event.startYou}</span>
+            <span>{formatTime(start, profile.tz)} · {cityForTz(profile.tz, lang)}, {offsetLabel(profile.tz, start)}</span>
+          </div>
+        )}
+        {!off && e.venue.city && e.venue.tz !== profile.tz && (
           <div className="kv">
             <span>{m.event.local}</span>
             <span>{formatTime(start, e.venue.tz)} · {e.venue.city}, {offsetLabel(e.venue.tz, start)}</span>
@@ -125,35 +129,51 @@ function EventView({ e }: { e: SportEvent }) {
         </div>
       )}
 
-      <div className="bottom">
-        <button type="button" className="btn-outline" onClick={downloadIcs}>
-          <IconCalendar /> {m.event.ics}
-        </button>
-      </div>
+      {!off && (
+        <div className="bottom">
+          <button type="button" className="btn-outline" onClick={downloadIcs}>
+            <IconCalendar /> {m.event.ics}
+          </button>
+        </div>
+      )}
     </main>
   );
 }
 
 function EventPage() {
   const { id } = useParams<{ id: string }>();
-  const { events, eventsLoading, m, lang } = useApp();
+  const { events, eventsLoading, reloadEvents, m, lang } = useApp();
   const listed = events.find((x) => x.id === id);
-  // Событие старше окна расписания (например, гонка недельной давности) — берём по id
-  const [fetched, setFetched] = useState<{ id: string; lang: string; e: SportEvent | null } | null>(null);
+  // Событие старше окна расписания (например, гонка недельной давности) — берём по id. null — такого нет, "error" — не загрузилось
+  const [fetched, setFetched] = useState<{ id: string; lang: string; e: SportEvent | null | "error" } | null>(null);
   const need = !eventsLoading && !listed;
+  /** Растёт — кнопка «Повторить» */
+  const [run, setRun] = useState(0);
   useEffect(() => {
     if (!need) return;
     let alive = true;
     fetch(`/api/events/${encodeURIComponent(id)}?lang=${lang}`)
-      .then((r) => (r.ok ? r.json() : { event: null }))
+      .then((r) => (r.ok || r.status === 404 ? r.json() : Promise.reject(new Error(`event: ${r.status}`))))
       .then((d: { event: SportEvent | null }) => alive && setFetched({ id, lang, e: d.event }))
-      .catch(() => alive && setFetched({ id, lang, e: null }));
+      .catch(() => alive && setFetched({ id, lang, e: "error" }));
     return () => {
       alive = false;
     };
-  }, [need, id, lang]);
+  }, [need, id, lang, run]);
+  const retry = () => {
+    setFetched(null);
+    setRun((n) => n + 1);
+    reloadEvents();
+  };
   const e = listed ?? (fetched?.id === id && fetched.lang === lang ? fetched.e : undefined);
   if (eventsLoading || (need && e === undefined)) return <main className="screen"><div className="skeleton" style={{ height: 220 }} /></main>;
+  if (e === "error")
+    return (
+      <main className="screen">
+        <div className="topbar"><BackButton href="/" /></div>
+        <LoadError onRetry={retry} />
+      </main>
+    );
   if (!e)
     return (
       <main className="screen">
@@ -183,8 +203,8 @@ function F1Results({ result }: { result: F1Result }) {
       <span className="label">{m.event.results}</span>
       <div className="list">
         {shown.map((r) => {
-          const d = f1DriverByJolpica(r.driver, lang);
-          const team = f1TeamByJolpica(r.team, lang);
+          const d = f1DriverByResult(r.driver, lang);
+          const team = f1TeamByResult(r.team, lang);
           const mine = isPickedRow(profile.teams, r.driver, r.team);
           return (
             <div key={r.driver} className={`f1-row${mine ? " mine" : ""}`}>

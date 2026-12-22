@@ -22,6 +22,8 @@ const UPCOMING_PAGES = 3;
 const PAST_PAGES = 10;
 /** Сколько дней прошлого смотреть, чтобы понять, кто сейчас «топ-команда» */
 const TOP_WINDOW_DAYS = 30;
+/** Окно событий: от −3 до +21 дня */
+const DAYS_BACK = 3;
 const DAYS_AHEAD = 21;
 
 interface PsTeam {
@@ -116,6 +118,10 @@ export const pandaScore: Adapter = {
         if (list.length < 100) break;
       }
       const running = await page(`/${game.slug}/matches/running?per_page=100`);
+      // Отменённые и перенесённые: у них нет begin_at, поэтому в запросы выше они не попадают,
+      // и матч, отменённый после начала, оставался бы в расписании как обычный
+      const offRange = `range[scheduled_at]=${new Date(now - DAYS_BACK * 86400_000).toISOString()},${new Date(now + DAYS_AHEAD * 86400_000).toISOString()}`;
+      const off = await page(`/${game.slug}/matches?filter[status]=canceled,postponed&per_page=100&sort=-scheduled_at&${offRange}`);
 
       const topIds = new Set<number>();
       const addTeams = (m: PsMatch) => {
@@ -141,13 +147,13 @@ export const pandaScore: Adapter = {
 
       // 2. События: топ-турнир или участвует топ-команда; без «зависших» матчей из прошлого
       const seen = new Set<number>();
-      for (const m of [...running, ...upcoming, ...past]) {
+      for (const m of [...running, ...upcoming, ...past, ...off]) {
         if (seen.has(m.id)) continue;
         seen.add(m.id);
         const begin = m.begin_at ?? m.scheduled_at;
         if (!begin) continue;
         const t = new Date(begin).getTime();
-        if (t > now + DAYS_AHEAD * 86400_000 || t < now - 3 * 86400_000) continue;
+        if (t > now + DAYS_AHEAD * 86400_000 || t < now - DAYS_BACK * 86400_000) continue;
         if (m.status === "not_started" && t < now - 12 * 3600_000) continue; // источник забыл обновить
         const opps = m.opponents.filter((o) => o.type === "Team").map((o) => o.opponent);
         if (!isTop(m) && !opps.some((o) => topIds.has(o.id))) continue;

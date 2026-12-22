@@ -1,6 +1,6 @@
 /**
  * Демо результатов F1: копирует квалификацию и гонку последнего Гран-при прошлого сезона
- * (с настоящими протоколами Jolpica) на сегодня, чтобы посмотреть, как выглядят результаты.
+ * (с настоящими протоколами) на сегодня, чтобы посмотреть, как выглядят результаты.
  *
  *   npm run demo:results            — добавить (повторный запуск переносит на новый «сегодня»)
  *   npm run demo:results -- remove  — убрать
@@ -20,8 +20,8 @@ async function remove() {
 async function add() {
   // Последний этап с протоколами гонки и квалификации
   const { rows: last } = await db().query<{ round: string }>(
-    `SELECT substring(id from '^(f1-\\d{4}-\\d{2})-race$') AS round FROM events
-     WHERE id ~ '^f1-\\d{4}-\\d{2}-race$' AND result IS NOT NULL ORDER BY starts_at DESC LIMIT 1`,
+    `SELECT substring(id from '^(f1-\\d{4}-[a-z0-9_]+)-race$') AS round FROM events
+     WHERE id ~ '^f1-\\d{4}-[a-z0-9_]+-race$' AND result IS NOT NULL ORDER BY starts_at DESC LIMIT 1`,
   );
   const round = last[0]?.round;
   if (!round) {

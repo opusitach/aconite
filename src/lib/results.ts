@@ -1,4 +1,4 @@
-import { f1DriverByJolpica } from "./f1-grid";
+import { f1DriverByResult } from "./f1-grid";
 import type { Lang, Messages } from "./i18n";
 import type { SportEvent } from "./types";
 
@@ -13,7 +13,7 @@ export function scoreText(e: SportEvent, m: Messages): string | undefined {
 
 /** Фамилия пилота на языке интерфейса (из состава, иначе из источника) */
 export function f1DriverName(driverId: string, fallback: string, lang: Lang, short = false): string {
-  const name = f1DriverByJolpica(driverId, lang)?.name ?? fallback;
+  const name = f1DriverByResult(driverId, lang)?.name ?? fallback;
   return short ? name.split(" ").slice(-1)[0] : name;
 }
 

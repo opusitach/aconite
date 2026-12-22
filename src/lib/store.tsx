@@ -15,6 +15,8 @@ const STORAGE_KEY = "aconite.profile.v1";
 const SERVER_TIMEOUT_MS = 6000;
 /** Пауза перед сохранением на сервер: серия быстрых изменений уходит одним запросом */
 const SAVE_DEBOUNCE_MS = 600;
+/** Как часто обновлять расписание в открытом приложении: источники сами обновляются раз в час и реже */
+const EVENTS_REFRESH_MS = 10 * 60_000;
 
 /** Привести сохранённый профиль (из браузера или с сервера) к текущей форме */
 function normalizeProfile(saved: Partial<Profile>): Profile {
@@ -110,6 +112,9 @@ interface Ctx {
   profileStore: "server" | "local";
   events: SportEvent[];
   eventsLoading: boolean;
+  /** Расписание не загрузилось и показать нечего */
+  eventsError: boolean;
+  reloadEvents: () => void;
   /** Тема, которая сейчас на экране (для «по времени суток» — по часам) */
   theme: Theme;
   /** События, отфильтрованные по профилю */
@@ -130,7 +135,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const sentRef = useRef("");
   const revRef = useRef("");
   const [events, setEvents] = useState<SportEvent[]>([]);
-  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsBusy, setEventsBusy] = useState(true);
+  const [eventsFailed, setEventsFailed] = useState(false);
+  /** Растёт — загрузить события заново */
+  const [eventsRun, setEventsRun] = useState(0);
+  /** Когда события загружали в последний раз; 0 — не получилось, пробуем снова при первой возможности */
+  const eventsAtRef = useRef(0);
   const [now, setNow] = useState(() => new Date());
 
   // В Telegram главный — сервер. Нет профиля там — начинаем с чистого, а не с копии из браузера:
@@ -155,9 +165,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (sameRecord && server.profile && Object.keys(mine).length) setProfile({ ...server.profile, ...mine });
   }, [applyServer]);
 
+  /** Обновить устаревшее расписание: иначе матч, который закончился, пока приложение открыто, так и висел бы «В эфире» */
+  const refreshEvents = useCallback(() => {
+    if (document.visibilityState === "visible" && Date.now() - eventsAtRef.current > EVENTS_REFRESH_MS) setEventsRun((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible") void checkServer();
+      if (document.visibilityState !== "visible") return;
+      void checkServer();
+      refreshEvents();
     };
     document.addEventListener("visibilitychange", onVisible);
     // Telegram на компьютере: окно приложения видно рядом с чатом, меняется только фокус
@@ -166,7 +183,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [checkServer]);
+  }, [checkServer, refreshEvents]);
 
   // Загрузка профиля + инициализация Telegram
   useEffect(() => {
@@ -232,26 +249,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [ready, profile, profileStore, checkServer]);
 
-  // Тикаем раз в 30 сек — обратный отсчёт и статусы live.
+  // Тикаем раз в 30 сек — обратный отсчёт и статусы live, заодно проверяем, не устарело ли расписание.
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30_000);
+    const id = setInterval(() => {
+      setNow(new Date());
+      refreshEvents();
+    }, 30_000);
     return () => clearInterval(id);
-  }, []);
+  }, [refreshEvents]);
 
-  // События с «API-шлюза»
+  // События с «API-шлюза». Не загрузились — прежние остаются на экране, а если их не было, экраны покажут ошибку.
   useEffect(() => {
     if (!ready) return;
     let alive = true;
-    setEventsLoading(true);
+    eventsAtRef.current = Date.now();
+    setEventsBusy(true);
     fetch(`/api/events?tz=${encodeURIComponent(profile.tz)}&lang=${profile.lang}`)
-      .then((r) => r.json())
-      .then((data: { events: SportEvent[] }) => alive && setEvents(data.events))
-      .catch(() => alive && setEvents([]))
-      .finally(() => alive && setEventsLoading(false));
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`events: ${r.status}`))))
+      .then((data: { events: SportEvent[] }) => {
+        if (!alive) return;
+        setEvents(data.events);
+        setEventsFailed(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        eventsAtRef.current = 0;
+        setEventsFailed(true);
+      })
+      .finally(() => alive && setEventsBusy(false));
     return () => {
       alive = false;
     };
-  }, [ready, profile.tz, profile.lang]);
+  }, [ready, profile.tz, profile.lang, eventsRun]);
+
+  /** Кнопка «Повторить» */
+  const reloadEvents = useCallback(() => {
+    setEventsFailed(false);
+    setEventsBusy(true);
+    setEventsRun((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = profile.lang;
@@ -317,12 +353,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   }, [events, profile]);
 
+  // Заглушка и ошибка — только пока показать нечего: обновление уже загруженного расписания на экране не видно
+  const eventsLoading = eventsBusy && !eventsFailed && !events.length;
+  const eventsError = eventsFailed && !events.length;
+
   const value = useMemo(
     () => ({
-      ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now, theme,
+      ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, eventsError, reloadEvents, myEvents, now, theme,
       lang: profile.lang, m: messages(profile.lang),
     }),
-    [ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, myEvents, now, theme],
+    [ready, profile, update, reset, user, inTelegram, profileStore, events, eventsLoading, eventsError, reloadEvents, myEvents, now, theme],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

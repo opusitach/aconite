@@ -9,7 +9,7 @@ import { f1Drivers, f1Teams, isF1Pick } from "@/lib/f1-grid";
 import { haptic } from "@/lib/telegram";
 import type { Team } from "@/lib/types";
 import { StepFooter, StepHeader, WhenReady, pickSports, sportReady, teamsPath } from "@/components/onboarding";
-import { Logo, Switch } from "@/components/ui";
+import { LoadError, Logo, Switch } from "@/components/ui";
 import { IconCheck, IconPlus, IconSearch, SportIcon } from "@/components/icons";
 
 /** Сколько команд показывать без поиска / в лиге (ЛЧ — 36 клубов) */
@@ -20,6 +20,9 @@ const LEAGUE_LIMIT = 40;
 function useTeamCatalog(sportId: string | null, query: string, league: string, lang: string) {
   const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  /** Растёт — кнопка «Повторить» */
+  const [run, setRun] = useState(0);
   useEffect(() => {
     if (!sportId) {
       setTeams([]);
@@ -28,20 +31,25 @@ function useTeamCatalog(sportId: string | null, query: string, league: string, l
     }
     const ctrl = new AbortController();
     setLoading(true);
+    setFailed(false);
     const t = setTimeout(() => {
       const params = new URLSearchParams({ sports: sportId, q: query, limit: String(league ? LEAGUE_LIMIT : LIMIT), league, lang });
       fetch(`/api/teams?${params}`, { signal: ctrl.signal })
-        .then((r) => r.json())
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`teams: ${r.status}`))))
         .then((d: { teams: Team[] }) => setTeams(d.teams))
-        .catch((e) => e.name !== "AbortError" && setTeams([]))
+        .catch((e) => {
+          if (e.name === "AbortError") return;
+          setTeams([]);
+          setFailed(true);
+        })
         .finally(() => !ctrl.signal.aborted && setLoading(false));
     }, query ? 250 : 0);
     return () => {
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [sportId, query, league, lang]);
-  return { teams, loading };
+  }, [sportId, query, league, lang, run]);
+  return { teams, loading, failed, retry: () => setRun((n) => n + 1) };
 }
 
 function SportStep({ sport }: { sport: SportInfo }) {
@@ -52,7 +60,7 @@ function SportStep({ sport }: { sport: SportInfo }) {
   const leagues = sport.leagues ?? [];
   const [leagueTab, setLeagueTab] = useState(leagues[0] ?? "");
   const [f1Tab, setF1Tab] = useState<"drivers" | "teams">("drivers");
-  const { teams: catalog, loading } = useTeamCatalog(f1 ? null : sport.id, query, query ? "" : leagueTab, lang);
+  const { teams: catalog, loading, failed, retry } = useTeamCatalog(f1 ? null : sport.id, query, query ? "" : leagueTab, lang);
 
   const toggle = (team: Team) => {
     haptic("light");
@@ -170,8 +178,9 @@ function SportStep({ sport }: { sport: SportInfo }) {
           {rows.length > 0 ? (
             <div className="list">{rows.map(teamRow)}</div>
           ) : (
-            !loading && query && <p className="sub">{m.onboarding.nothingFound}</p>
+            !loading && !failed && query && <p className="sub">{m.onboarding.nothingFound}</p>
           )}
+          {failed && <LoadError onRetry={retry} />}
         </>
       )}
 

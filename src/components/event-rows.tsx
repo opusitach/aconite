@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useApp } from "@/lib/store";
-import { eventStatus, eventSubtitle, sportTag } from "@/lib/events";
+import { eventStatus, eventSubtitle, isOff, sportTag } from "@/lib/events";
 import { formatTime } from "@/lib/time";
 import { f1Summary, scoreText } from "@/lib/results";
 import type { ReminderLead, SportEvent } from "@/lib/types";
@@ -20,6 +20,7 @@ export function EventRow({ e }: { e: SportEvent }) {
   const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
   const finished = status === "finished";
+  const off = isOff(e);
   // «Показывать счёт» выключен — ни счёта, ни победителя (без спойлеров)
   const hide = !profile.showScores;
   const score = hide ? undefined : scoreText(e, m);
@@ -27,12 +28,15 @@ export function EventRow({ e }: { e: SportEvent }) {
   const f1 = finished && !hide ? f1Summary(e, m, lang) : undefined;
   const sub = finished ? `${e.sport === "f1" ? m.common.f1 : e.tournament} · ${f1 ?? m.common.finished}` : eventSubtitle(e);
   return (
-    <Link href={`/event/${e.id}`} className={`row${finished ? " finished" : ""}`}>
+    <Link href={`/event/${e.id}`} className={`row${finished ? " finished" : off ? " off" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
       {e.participants.length > 0 && <Logos items={e.participants} />}
       <div className="row-main">
         <span className="row-title">{e.title}</span>
-        <span className="row-sub">{e.sport === "f1" && !finished ? `${m.common.f1} · ${e.tournament}` : sub}</span>
+        <span className="row-sub">
+          {off && <><span className="off-mark">{m.event.status[status]}</span> · </>}
+          {e.sport === "f1" && !finished ? `${m.common.f1} · ${e.tournament}` : sub}
+        </span>
       </div>
       {status === "live" && <span className="dot" aria-label={m.common.live} />}
       {score ? (
@@ -48,9 +52,10 @@ export function EventRow({ e }: { e: SportEvent }) {
 export function CompactRow({ e }: { e: SportEvent }) {
   const { profile, now, m, lang } = useApp();
   const status = eventStatus(e, now);
+  const off = isOff(e);
   const score = profile.showScores ? scoreText(e, m)?.split(" ")[0] : undefined;
   return (
-    <Link href={`/event/${e.id}`} className={`crow${status === "finished" ? " finished" : ""}`}>
+    <Link href={`/event/${e.id}`} className={`crow${status === "finished" ? " finished" : off ? " off" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
       <span className="icon-slot">
         {e.participants.length ? (
@@ -61,7 +66,13 @@ export function CompactRow({ e }: { e: SportEvent }) {
       </span>
       <span className="title">{e.sport === "f1" ? `${e.title} · ${e.shortName ?? e.tournament}` : e.title}</span>
       {status === "live" && <span className="dot" aria-label={m.common.live} />}
-      {score ? <span className="mini-score">{score}</span> : <span className="mini-tag">{sportTag(e, lang)}</span>}
+      {off ? (
+        <span className="off-mark">{m.event.status[status]}</span>
+      ) : score ? (
+        <span className="mini-score">{score}</span>
+      ) : (
+        <span className="mini-tag">{sportTag(e, lang)}</span>
+      )}
     </Link>
   );
 }

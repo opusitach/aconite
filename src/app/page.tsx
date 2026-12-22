@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useApp } from "@/lib/store";
-import { eventStatus } from "@/lib/events";
+import { eventStatus, isOff } from "@/lib/events";
 import { cityForTz } from "@/lib/catalog";
 import { dayKey, formatDayLong, formatTime, offsetLabel, formatDayWithPreposition } from "@/lib/time";
-import { Avatar, Counter, Guard, Tabs, TzButton } from "@/components/ui";
+import { Avatar, Counter, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { EventRow, Skeleton } from "@/components/event-rows";
 import { NextCard } from "@/components/next-card";
 import type { SportEvent } from "@/lib/types";
@@ -47,9 +47,11 @@ function LiveCard({ e }: { e: SportEvent }) {
 }
 
 function Today() {
-  const { profile, myEvents, eventsLoading, now, m, lang } = useApp();
+  const { profile, myEvents, eventsLoading, eventsError, reloadEvents, now, m, lang } = useApp();
   const today = dayKey(now, profile.tz);
   const todays = myEvents.filter((e) => dayKey(new Date(e.startsAt), profile.tz) === today);
+  // Перенесённые и отменённые видны в списке с пометкой, но в счётчик «событие 02/05» не входят
+  const planned = todays.filter((e) => !isOff(e));
 
   const live = todays.find((e) => eventStatus(e, now) === "live");
   const next = todays.find((e) => eventStatus(e, now) === "scheduled");
@@ -62,17 +64,17 @@ function Today() {
     });
 
   const current = live ?? next;
-  const idx = current ? todays.indexOf(current) + 1 : todays.length;
-  const upcoming = myEvents.find((e) => new Date(e.startsAt) > now && dayKey(new Date(e.startsAt), profile.tz) !== today);
+  const idx = current ? planned.indexOf(current) + 1 : planned.length;
+  const upcoming = myEvents.find((e) => !isOff(e) && new Date(e.startsAt) > now && dayKey(new Date(e.startsAt), profile.tz) !== today);
 
   return (
     <main className="screen">
       <div className="grid-deco" aria-hidden="true" />
       <div className="topbar">
         <Counter
-          main={todays.length ? m.today.event(idx) : m.today.none}
-          rest={todays.length ? `/${String(todays.length).padStart(2, "0")}` : undefined}
-          total={todays.length}
+          main={eventsError ? m.common.noData : planned.length ? m.today.event(idx) : m.today.none}
+          rest={planned.length ? `/${String(planned.length).padStart(2, "0")}` : undefined}
+          total={planned.length}
           on={idx}
         />
         <div className="topbar-actions">
@@ -92,20 +94,23 @@ function Today() {
 
       {eventsLoading ? (
         <Skeleton n={3} />
-      ) : todays.length === 0 ? (
-        <div className="empty">
-          <b>{m.today.quiet}</b>
-          <span className="sub">
-            {upcoming
-              ? m.today.nextEvent(upcoming.title, formatDayWithPreposition(dayKey(new Date(upcoming.startsAt), profile.tz), lang), formatTime(new Date(upcoming.startsAt), profile.tz))
-              : m.today.nothing}
-          </span>
-          <Link href={upcoming ? "/week" : "/profile"} style={{ color: "var(--accent)", fontWeight: 600, fontSize: 14 }}>
-            {upcoming ? m.today.openWeek : m.today.toProfile}
-          </Link>
-        </div>
+      ) : eventsError ? (
+        <LoadError onRetry={reloadEvents} />
       ) : (
         <>
+          {planned.length === 0 && (
+            <div className="empty">
+              <b>{m.today.quiet}</b>
+              <span className="sub">
+                {upcoming
+                  ? m.today.nextEvent(upcoming.title, formatDayWithPreposition(dayKey(new Date(upcoming.startsAt), profile.tz), lang), formatTime(new Date(upcoming.startsAt), profile.tz))
+                  : m.today.nothing}
+              </span>
+              <Link href={upcoming ? "/week" : "/profile"} style={{ color: "var(--accent)", fontWeight: 600, fontSize: 14 }}>
+                {upcoming ? m.today.openWeek : m.today.toProfile}
+              </Link>
+            </div>
+          )}
           {live && <LiveCard e={live} />}
           {next && <NextCard e={next} />}
           {rest.length > 0 && (

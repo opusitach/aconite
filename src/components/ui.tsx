@@ -178,6 +178,28 @@ export function BackButton({ href }: { href?: string }) {
   );
 }
 
+/** Данные не загрузились: говорим об этом прямо, чтобы пустой экран не приняли за «событий нет» */
+export function LoadError({ onRetry }: { onRetry: () => void }) {
+  const { m } = useApp();
+  return (
+    <div className="empty" role="alert">
+      <b>{m.common.loadFailed}</b>
+      <span className="sub">{m.common.loadFailedSub}</span>
+      <button
+        type="button"
+        className="btn-outline"
+        style={{ marginTop: 8 }}
+        onClick={() => {
+          haptic();
+          onRetry();
+        }}
+      >
+        {m.common.retry}
+      </button>
+    </div>
+  );
+}
+
 /** Пока профиль не загружен — пусто; если не пройден онбординг — отправляем туда. */
 export function Guard({ children }: { children: React.ReactNode }) {
   const { ready, profile } = useApp();

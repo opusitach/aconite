@@ -1,9 +1,12 @@
 /**
  * Справочник F1 для русского интерфейса.
- * Jolpica не отдаёт часовой пояс трассы, поэтому держим его здесь (для «времени на месте»).
+ * Источники не отдают часовой пояс трассы (IANA), поэтому держим его здесь (для «времени на месте»).
  */
 
-/** circuitId → [часовой пояс IANA, город по-русски] */
+/** За сколько прошедших дней обновляем события и протоколы (раньше — уже лежат в базе) */
+export const F1_DAYS_BACK = 7;
+
+/** circuitId (как в Jolpica) → [часовой пояс IANA, город по-русски] */
 export const CIRCUITS: Record<string, [tz: string, city: string]> = {
   albert_park: ["Australia/Melbourne", "Мельбурн"],
   shanghai: ["Asia/Shanghai", "Шанхай"],
@@ -35,6 +38,28 @@ export const CIRCUITS: Record<string, [tz: string, city: string]> = {
   istanbul: ["Europe/Istanbul", "Стамбул"],
 };
 
+/** circuit_key OpenF1 → circuitId */
+export const OPENF1_CIRCUITS: Record<number, string> = {
+  2: "silverstone", 4: "hungaroring", 7: "spa", 9: "americas", 10: "albert_park", 12: "sepang", 14: "interlagos",
+  15: "catalunya", 19: "red_bull_ring", 22: "monaco", 23: "villeneuve", 39: "monza", 46: "suzuka", 49: "shanghai",
+  55: "zandvoort", 59: "istanbul", 61: "marina_bay", 63: "bahrain", 65: "rodriguez", 70: "yas_marina", 144: "baku",
+  147: "portimao", 149: "jeddah", 150: "losail", 151: "miami", 152: "vegas", 153: "madring",
+};
+
+/**
+ * Место этапа в id события: трасса, а не номер этапа. Номера сдвигаются, когда этап отменяют посреди сезона,
+ * и напоминания перешли бы на чужую гонку. Вторая гонка на той же трассе — «bahrain_2», отменённый двойник — null.
+ */
+export function circuitSlots() {
+  const used = new Map<string, number>();
+  return (circuit: string, cancelled = false): string | null => {
+    const n = (used.get(circuit) ?? 0) + 1;
+    if (n > 1 && cancelled) return null;
+    used.set(circuit, n);
+    return n === 1 ? circuit : `${circuit}_${n}`;
+  };
+}
+
 /** Первое слово(а) в «X Grand Prix» → [полное «Гран-при …», короткое имя] */
 const GP: Record<string, [full: string, short: string]> = {
   Australian: ["Гран-при Австралии", "Австралия"],
@@ -57,6 +82,7 @@ const GP: Record<string, [full: string, short: string]> = {
   Azerbaijan: ["Гран-при Азербайджана", "Баку"],
   Singapore: ["Гран-при Сингапура", "Сингапур"],
   "United States": ["Гран-при США", "Остин"],
+  Mexican: ["Гран-при Мексики", "Мехико"],
   "Mexico City": ["Гран-при Мехико", "Мехико"],
   Brazilian: ["Гран-при Бразилии", "Бразилия"],
   "São Paulo": ["Гран-при Сан-Паулу", "Сан-Паулу"],
@@ -82,7 +108,7 @@ export function gpNamesEn(raceName: string, locality: string): { tournament: str
   return { tournament: raceName, shortName: m ? (m[2] ? locality : m[1]) : raceName };
 }
 
-/** Сессии уик-энда в порядке проведения: ключ Jolpica → наш id, название, длительность, сегменты */
+/** Сессии уик-энда в порядке проведения: ключ Jolpica → наш id, название (en — как в OpenF1), длительность, сегменты */
 export const SESSIONS = [
   { key: "FirstPractice", id: "fp1", title: "Практика 1", en: "Practice 1", durationMin: 60 },
   { key: "SecondPractice", id: "fp2", title: "Практика 2", en: "Practice 2", durationMin: 60 },

@@ -15,7 +15,7 @@
  * дольше, устаревшее уже не шлём (дайджест в обед не нужен).
  */
 import { sportById } from "@/lib/catalog";
-import { matchesProfile, sportTag } from "@/lib/events";
+import { eventStatus, isOff, matchesProfile, sportTag } from "@/lib/events";
 import { isLang, messages, plural as pluralL, type Lang } from "@/lib/i18n";
 import { isPickedRow } from "@/lib/f1-grid";
 import { f1DriverName, f1Status } from "@/lib/results";
@@ -85,11 +85,11 @@ function localMoment(key: string, hhmm: string, tz: string): Date {
 
 const inWindow = (now: Date, at: Date) => now >= at && now.getTime() < at.getTime() + WINDOW_MIN * 60_000;
 
-/** События профиля пользователя, по времени начала */
+/** События профиля пользователя, по времени начала. Перенесённых и отменённых здесь нет: бот о них не пишет */
 export function eventsForProfile(profile: Profile, events: SportEvent[]): SportEvent[] {
   const teamSports = new Set(profile.teams.map((id) => profile.teamCache?.[id]?.sport).filter(Boolean) as string[]);
   return events
-    .filter((e) => e.status !== "cancelled" && matchesProfile(e, profile, teamSports))
+    .filter((e) => !isOff(e) && matchesProfile(e, profile, teamSports))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
@@ -112,7 +112,7 @@ export function digestText(profile: Profile, events: SportEvent[], key: string, 
   const tz = profile.tz;
   const lang = langOf(profile);
   const today = eventsForProfile(profile, events).filter(
-    (e) => dayKey(new Date(e.startsAt), tz) === key && new Date(e.startsAt).getTime() + e.durationMin * 60_000 > now.getTime(),
+    (e) => dayKey(new Date(e.startsAt), tz) === key && eventStatus(e, now) !== "finished",
   );
   if (!today.length) return null;
   return `☀️ <b>${escapeHtml(formatDayLong(key, lang))}</b> — ${T[lang].events(today.length)}\n\n${list(today, tz, lang)}`;
@@ -123,7 +123,7 @@ export function nextEvent(profile: Profile, events: SportEvent[], now: Date): { 
   const tz = profile.tz;
   const lang = langOf(profile);
   const t = T[lang];
-  const future = eventsForProfile(profile, events).filter((e) => e.status !== "postponed" && new Date(e.startsAt) > now);
+  const future = eventsForProfile(profile, events).filter((e) => new Date(e.startsAt) > now);
   const e = future[0];
   if (!e) return null;
   const start = new Date(e.startsAt);

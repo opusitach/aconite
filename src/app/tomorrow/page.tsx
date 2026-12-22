@@ -3,25 +3,27 @@
 import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { cityForTz, SPORTS } from "@/lib/catalog";
-import { eventSubtitle, sportTag } from "@/lib/events";
+import { eventSubtitle, isOff, sportTag } from "@/lib/events";
 import { addDays, dayKey, formatDayLong, formatDayShort, formatDayWithPreposition, formatTime, offsetLabel } from "@/lib/time";
-import { Avatar, Counter, Guard, Tabs, TzButton } from "@/components/ui";
+import { Avatar, Counter, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { EventRow, Skeleton } from "@/components/event-rows";
 import { ReminderToggle } from "@/components/next-card";
 import { IconBell, IconChevron, SportIcon } from "@/components/icons";
 
 function Tomorrow() {
-  const { profile, myEvents, eventsLoading, now, m, lang } = useApp();
+  const { profile, myEvents, eventsLoading, eventsError, reloadEvents, now, m, lang } = useApp();
   const key = addDays(dayKey(now, profile.tz), 1);
-  const list = myEvents.filter((e) => dayKey(new Date(e.startsAt), profile.tz) === key);
+  const all = myEvents.filter((e) => dayKey(new Date(e.startsAt), profile.tz) === key);
+  // Что действительно состоится: перенесённые и отменённые видны только строкой с пометкой
+  const list = all.filter((e) => !isOff(e));
   // Ближайшее завтра — первое по времени (myEvents уже отсортированы по началу)
   const main = list[0];
-  const rest = list.filter((e) => e !== main);
+  const rest = all.filter((e) => e !== main);
 
   // Дисциплины без событий завтра — подсказка, когда сыграют «мои»
   const quiet = SPORTS.filter((s) => profile.sports.includes(s.id) && s.available && !list.some((e) => e.sport === s.id)).map(
     (s) => {
-      const nextE = myEvents.find((e) => e.sport === s.id && dayKey(new Date(e.startsAt), profile.tz) > key);
+      const nextE = myEvents.find((e) => !isOff(e) && e.sport === s.id && dayKey(new Date(e.startsAt), profile.tz) > key);
       const myTeam = nextE?.participants.find((p) => profile.teams.includes(p.id));
       return { s, nextE, who: myTeam?.name ?? (s.id === "f1" ? m.tomorrow.nextSession : m.tomorrow.nextMatch) };
     },
@@ -31,7 +33,7 @@ function Tomorrow() {
     <main className="screen">
       <div className="topbar">
         <Counter
-          main={m.events(list.length)}
+          main={eventsError ? m.common.noData : m.events(list.length)}
           rest={formatDayShort(key, lang)}
           total={list.length}
           on={0}
@@ -53,6 +55,8 @@ function Tomorrow() {
 
       {eventsLoading ? (
         <Skeleton n={3} />
+      ) : eventsError ? (
+        <LoadError onRetry={reloadEvents} />
       ) : (
         <>
           {main ? (

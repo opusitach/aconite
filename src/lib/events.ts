@@ -7,10 +7,15 @@ export function eventStart(e: SportEvent): Date {
   return new Date(e.startsAt);
 }
 
+/** В назначенное время не состоится: перенесено (новой даты пока нет) или отменено */
+export function isOff(e: SportEvent): e is SportEvent & { status: "postponed" | "cancelled" } {
+  return e.status === "postponed" || e.status === "cancelled";
+}
+
 export function eventStatus(e: SportEvent, now = new Date()): EventStatus {
-  if (e.status === "postponed" || e.status === "cancelled") return e.status;
-  // Протокол F1 появляется только после сессии — значит, она завершена
-  if (e.result?.kind === "f1") return "finished";
+  if (isOff(e)) return e.status;
+  // Итог бывает только у завершённого события: протокол сессии F1 или счёт с победителем (ничья — "draw")
+  if (e.result?.kind === "f1" || e.result?.winner) return "finished";
   const start = eventStart(e).getTime();
   const end = start + e.durationMin * 60_000;
   const t = now.getTime();

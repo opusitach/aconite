@@ -54,6 +54,8 @@ export interface Adapter {
   /** Как часто обновлять источник в планировщике (npm run worker), минут */
   intervalMin: number;
   fetch(): Promise<AdapterResult>;
+  /** Запасной источник: работает, когда основной недоступен, и только дополняет базу (см. sync.ts) */
+  backup?: Pick<Adapter, "source" | "fetch">;
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -1,20 +1,24 @@
 import { footballData } from "./adapters/football-data";
-import { jolpicaF1 } from "./adapters/jolpica-f1";
+import { openF1 } from "./adapters/openf1";
 import { pandaScore } from "./adapters/pandascore";
 import type { Adapter } from "./adapters/types";
 import { db } from "./db";
-import { upsertEvents } from "./events-repo";
+import { fillEvents, upsertEvents } from "./events-repo";
 import { upsertTeams } from "./teams-repo";
 
 /** Все подключённые адаптеры. */
-export const ADAPTERS: Adapter[] = [jolpicaF1, footballData, pandaScore];
+export const ADAPTERS: Adapter[] = [openF1, footballData, pandaScore];
 
 export interface SyncResult {
   ok: boolean;
   upserted: number;
   teams: number;
   error?: string;
+  /** Основной источник не ответил, данные взяты из запасного */
+  backup?: string;
 }
+
+const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Синхронизирует один источник и пишет результат в sync_runs. Ошибка одного источника не роняет остальные. */
 export async function syncSource(adapter: Adapter): Promise<SyncResult> {
@@ -30,16 +34,27 @@ export async function syncSource(adapter: Adapter): Promise<SyncResult> {
     // Будущие события, которых источник больше не отдаёт (матч убран из выборки или удалён), — чистим.
     // При пустом ответе ничего не трогаем: это скорее сбой источника, чем пустое расписание.
     if (events.length) {
-      await db().query("DELETE FROM events WHERE source = $1 AND starts_at > now() AND NOT (id = ANY($2))", [
-        adapter.source,
+      await db().query("DELETE FROM events WHERE source = ANY($1) AND starts_at > now() AND NOT (id = ANY($2))", [
+        [adapter.source, ...(adapter.backup ? [adapter.backup.source] : [])],
         events.map((e) => e.id),
       ]);
     }
     await db().query("UPDATE sync_runs SET finished_at = now(), ok = true, upserted = $2 WHERE id = $1", [runId, upserted]);
     return { ok: true, upserted, teams: teamCount };
   } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
+    let error = errText(err);
+    let filled: number | undefined;
+    // Запасной источник только дополняет: недостающие события и протоколы. Время и отмены основного он не трогает
+    // и ничего не удаляет. В журнале остаётся ошибка, поэтому основной попробуем снова через 15 минут.
+    if (adapter.backup) {
+      try {
+        filled = await fillEvents((await adapter.backup.fetch()).events);
+      } catch (err2) {
+        error += `; ${adapter.backup.source}: ${errText(err2)}`;
+      }
+    }
     await db().query("UPDATE sync_runs SET finished_at = now(), ok = false, error = $2 WHERE id = $1", [runId, error]);
+    if (filled !== undefined) return { ok: true, upserted: filled, teams: 0, error, backup: adapter.backup!.source };
     return { ok: false, upserted: 0, teams: 0, error };
   }
 }

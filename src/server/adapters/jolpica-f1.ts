@@ -1,9 +1,9 @@
-import { CIRCUITS, SESSIONS, gpNames, gpNamesEn } from "./f1-names";
+import { CIRCUITS, F1_DAYS_BACK, SESSIONS, circuitSlots, gpNames, gpNamesEn } from "./f1-names";
 import type { F1Result, F1ResultRow } from "@/lib/types";
 import { fetchJson, type Adapter, type NormalizedEvent } from "./types";
 
 /**
- * Адаптер Jolpica-F1 (https://github.com/jolpica/jolpica-f1).
+ * Адаптер Jolpica-F1 (https://github.com/jolpica/jolpica-f1) — запасной источник F1 на случай сбоя OpenF1.
  * Без ключа; лимит 4 запроса/с и 500/ч, поэтому только фоновая синхронизация.
  * Данные под CC BY-NC-SA 4.0: источник показываем в карточке события.
  */
@@ -40,12 +40,11 @@ async function fetchSeason(season: number | "current"): Promise<JolpicaRace[]> {
 }
 
 /** Гонка Jolpica → события по сессиям уик-энда. Сессии без времени пропускаем. */
-export function raceToEvents(race: JolpicaRace): NormalizedEvent[] {
+export function raceToEvents(race: JolpicaRace, place = race.Circuit.circuitId): NormalizedEvent[] {
   const { circuitId, Location } = race.Circuit;
   const [tz, city] = CIRCUITS[circuitId] ?? ["UTC", Location.locality];
   const { tournament, shortName } = gpNames(race.raceName, CIRCUITS[circuitId]?.[1]);
   const en = gpNamesEn(race.raceName, Location.locality);
-  const round = race.round.padStart(2, "0");
   const raceSession: Session = { date: race.date, time: race.time };
 
   const events: NormalizedEvent[] = [];
@@ -57,8 +56,8 @@ export function raceToEvents(race: JolpicaRace): NormalizedEvent[] {
     const startsAt = new Date(`${session.date}T${session.time.endsWith("Z") ? session.time : session.time + "Z"}`);
     if (Number.isNaN(startsAt.getTime())) continue;
     events.push({
-      id: `f1-${race.season}-${round}-${s.id}`,
-      externalId: `${race.season}/${race.round}/${s.id}`,
+      id: `f1-${race.season}-${place}-${s.id}`,
+      externalId: `${race.season}/${place}/${s.id}`,
       sport: "f1",
       title: s.title,
       tournament,
@@ -98,9 +97,6 @@ const RESULT_KINDS = [
   { path: "qualifying", key: "QualifyingResults", session: "quali" },
 ] as const;
 
-/** За сколько дней назад подтягиваем протоколы (старее — экраны уже не показывают) */
-const RESULTS_DAYS = 30;
-
 function toRow(r: JolpicaRow, quali: boolean): F1ResultRow {
   const classified = !r.positionText || /^\d+$/.test(r.positionText);
   const time = quali ? (r.Q3 || r.Q2 || r.Q1) : (r.Time?.time ?? (/lap/i.test(r.status ?? "") ? r.status : undefined));
@@ -117,19 +113,11 @@ function toRow(r: JolpicaRow, quali: boolean): F1ResultRow {
 }
 
 /** Протоколы недавних этапов → в result соответствующих сессий */
-async function attachResults(events: NormalizedEvent[], now: Date) {
-  const byId = new Map(events.map((e) => [e.id, e]));
-  const rounds = new Set<string>();
-  for (const e of events) {
-    const age = now.getTime() - new Date(e.startsAt).getTime();
-    if (age > 0 && age < RESULTS_DAYS * 86400_000 && /-(race|sprint|quali)$/.test(e.id)) {
-      rounds.add(e.externalId.split("/").slice(0, 2).join("/"));
-    }
-  }
-  for (const round of rounds) {
-    const [season, r] = round.split("/");
+async function attachResults(races: { race: JolpicaRace; events: NormalizedEvent[] }[], now: Date) {
+  for (const { race, events } of races) {
+    const { season, round: r } = race;
     for (const kind of RESULT_KINDS) {
-      const ev = byId.get(`f1-${season}-${r.padStart(2, "0")}-${kind.session}`);
+      const ev = events.find((e) => e.id.endsWith(`-${kind.session}`));
       if (!ev || new Date(ev.startsAt) > now) continue;
       await new Promise((res) => setTimeout(res, 300)); // лимит 4 запроса/с
       const data = await fetchJson<{ MRData: { RaceTable: { Races: Record<string, unknown>[] } } }>(
@@ -144,19 +132,24 @@ async function attachResults(events: NormalizedEvent[], now: Date) {
 export const jolpicaF1: Adapter = {
   source: "Jolpica-F1",
   key: "f1",
-  // Календарь меняется редко, но протоколы гонок появляются через несколько часов после финиша
-  intervalMin: 360,
+  intervalMin: 60,
   sports: ["f1"],
   async fetch() {
     // Текущий сезон и следующий: календарь следующего обычно публикуют к концу года.
-    const year = new Date().getUTCFullYear();
-    const out: NormalizedEvent[] = [];
+    const now = new Date();
+    const from = now.getTime() - F1_DAYS_BACK * 86400_000;
+    const year = now.getUTCFullYear();
+    const out: { race: JolpicaRace; events: NormalizedEvent[] }[] = [];
     for (const season of [year, year + 1]) {
       const races = await fetchSeason(season);
-      for (const r of races) out.push(...raceToEvents(r));
+      const slot = circuitSlots();
+      for (const race of races) {
+        const events = raceToEvents(race, slot(race.Circuit.circuitId)!).filter((e) => new Date(e.startsAt).getTime() > from);
+        if (events.length) out.push({ race, events });
+      }
       await new Promise((r) => setTimeout(r, 300)); // вежливо к лимиту 4 запроса/с
     }
-    await attachResults(out, new Date());
-    return { events: out };
+    await attachResults(out, now);
+    return { events: out.flatMap((x) => x.events) };
   },
 };

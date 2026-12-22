@@ -12,7 +12,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const tz = req.nextUrl.searchParams.get("tz") ?? "Europe/Prague";
   const lang = req.nextUrl.searchParams.get("lang") === "en" ? "en" : "ru";
-  const e = await getEventById(id, tz, lang);
+  const e = await getEventById(id, tz, lang).catch(() => undefined);
+  if (e === undefined) return new Response("Service unavailable", { status: 503 });
   if (!e) return new Response("Not found", { status: 404 });
 
   const start = new Date(e.startsAt);

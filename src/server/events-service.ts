@@ -7,10 +7,10 @@ import { getEvent as dbGetEvent, listEvents, type Lang } from "./events-repo";
 import { ADAPTERS } from "./sync";
 
 /**
- * Сервис событий для API.
- * - Есть DATABASE_URL: события из PostgreSQL. Дисциплины, для которых адаптера ещё нет,
- *   добираются из мока (EVENTS_MOCK=off — отключить), чтобы экраны не пустели во время разработки.
- * - Нет DATABASE_URL: только мок, как в прототипе.
+ * Сервис событий для API: события из PostgreSQL.
+ * При разработке пустые места закрывает мок: дисциплины без адаптера, нет DATABASE_URL или база выключена.
+ * На сервере мока нет (mockAllowed): если база недоступна, функции ниже бросают ошибку, API отвечает 503,
+ * и приложение честно пишет «Не удалось загрузить».
  */
 
 const DAY = 24 * 3600_000;
@@ -21,8 +21,9 @@ function errText(err: unknown): string {
   return String(err);
 }
 
-function mockFill(): boolean {
-  return process.env.EVENTS_MOCK !== "off";
+/** Можно ли показывать выдуманные данные. На сервере (npm run start) — никогда, при разработке — пока не EVENTS_MOCK=off */
+export function mockAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.EVENTS_MOCK !== "off";
 }
 
 function mockFor(tz: string, exclude: Set<string>): SportEvent[] {
@@ -32,27 +33,32 @@ function mockFor(tz: string, exclude: Set<string>): SportEvent[] {
 
 /** События на окно «вчера … +8 дней»: этого хватает экранам «Сегодня», «Завтра», «Неделя». */
 export async function getEvents(tz: string, now = new Date(), lang: Lang = "ru"): Promise<{ events: SportEvent[]; source: "db" | "mock" }> {
-  if (!hasDatabase()) return { events: mockFor(tz, new Set()), source: "mock" };
+  const mock = mockAllowed();
+  if (mock && !hasDatabase()) return { events: mockFor(tz, new Set()), source: "mock" };
   try {
     const live = new Set<string>(ADAPTERS.flatMap((a) => a.sports));
     const fromDb = await listEvents(new Date(now.getTime() - 2 * DAY), new Date(now.getTime() + 9 * DAY), lang);
-    const events = mockFill() ? [...fromDb, ...mockFor(tz, live)] : fromDb;
+    const events = mock ? [...fromDb, ...mockFor(tz, live)] : fromDb;
     events.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     return { events, source: "db" };
   } catch (err) {
-    // База недоступна (например, не запущен Docker) — не роняем приложение, отдаём мок.
-    console.error("[events] БД недоступна, отдаю мок:", errText(err));
+    // Не запущен Docker на компьютере — показываем мок; на сервере выдуманные матчи недопустимы
+    console.error(`[events] БД недоступна${mock ? ", отдаю мок" : ""}:`, errText(err));
+    if (!mock) throw err;
     return { events: mockFor(tz, new Set()), source: "mock" };
   }
 }
 
+/** Одно событие; null — такого нет */
 export async function getEventById(id: string, tz: string, lang: Lang = "ru"): Promise<SportEvent | null> {
-  if (hasDatabase()) {
+  const mock = mockAllowed();
+  if (!mock || hasDatabase()) {
     try {
       const e = await dbGetEvent(id, lang);
-      if (e) return e;
+      if (e || !mock) return e;
     } catch (err) {
       console.error("[events] БД недоступна:", errText(err));
+      if (!mock) throw err;
     }
   }
   return getMockEvents(isValidTimezone(tz) ? tz : "UTC").find((x) => x.id === id) ?? null;

@@ -2,15 +2,16 @@
 
 import { useApp } from "@/lib/store";
 import { cityForTz } from "@/lib/catalog";
+import { isOff } from "@/lib/events";
 import { addDays, dayKey, formatDayMonth, formatDayShort, offsetLabel } from "@/lib/time";
-import { Avatar, Counter, Guard, Tabs, TzButton } from "@/components/ui";
+import { Avatar, Counter, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { CompactRow, Skeleton } from "@/components/event-rows";
 import type { SportEvent } from "@/lib/types";
 
 type Block = { kind: "day"; key: string; events: SportEvent[] } | { kind: "empty"; from: string; to: string };
 
 function Week() {
-  const { profile, myEvents, eventsLoading, now, m, lang } = useApp();
+  const { profile, myEvents, eventsLoading, eventsError, reloadEvents, now, m, lang } = useApp();
   const today = dayKey(now, profile.tz);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const byDay = new Map(days.map((d) => [d, [] as SportEvent[]]));
@@ -26,7 +27,9 @@ function Week() {
     else blocks.push({ kind: "empty", from: d, to: d });
   }
 
-  const total = [...byDay.values()].reduce((n, l) => n + l.length, 0);
+  // Перенесённые и отменённые видны в списке с пометкой, но в счётчик не входят
+  const planned = days.map((d) => byDay.get(d)!.filter((e) => !isOff(e)).length);
+  const total = planned.reduce((a, b) => a + b, 0);
   const [, m1, d1] = days[0].split("-");
   const [, m2, d2] = days[6].split("-");
   const range = `${+d1}–${+d2}.${m2}`;
@@ -36,9 +39,9 @@ function Week() {
     <main className="screen">
       <div className="topbar">
         <Counter
-          main={m.events(total)}
+          main={eventsError ? m.common.noData : m.events(total)}
           rest={range}
-          states={days.map((d) => byDay.get(d)!.length > 0)}
+          states={planned.map((n) => n > 0)}
         />
         <div className="topbar-actions">
           <TzButton />
@@ -58,6 +61,8 @@ function Week() {
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {eventsLoading ? (
           <Skeleton n={5} />
+        ) : eventsError ? (
+          <LoadError onRetry={reloadEvents} />
         ) : (
           blocks.map((b) =>
             b.kind === "day" ? (

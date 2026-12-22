@@ -23,7 +23,7 @@ Aconite — Telegram-бот [@acon1te_bot](https://t.me/acon1te_bot) и мини
 - Данные хранятся в базе PostgreSQL на сервере проекта.
 - Профиль хранится, пока ты его не удалишь.
 - Журнал отправленных уведомлений очищается через 30 дней.
-- Расписание матчей берётся из открытых источников (Jolpica-F1, football-data.org, PandaScore); твои данные им не передаются.
+- Расписание матчей берётся из открытых источников (OpenF1, Jolpica-F1, football-data.org, PandaScore); твои данные им не передаются.
 
 ## Как удалить данные
 
@@ -61,7 +61,7 @@ Only to show your schedule and send the digest, reminders and results you turned
 - Data is kept in a PostgreSQL database on the project's server.
 - Your profile is kept until you delete it.
 - The log of sent notifications is cleared after 30 days.
-- Match schedules come from open sources (Jolpica-F1, football-data.org, PandaScore); none of your data is sent to them.
+- Match schedules come from open sources (OpenF1, Jolpica-F1, football-data.org, PandaScore); none of your data is sent to them.
 
 ## Deleting your data
 

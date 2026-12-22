@@ -152,6 +152,11 @@ input { font: inherit; color: inherit; }
 .row.finished .time, .row.finished .row-title { color: var(--muted-2); }
 .row.finished .row-title { color: var(--muted); }
 
+/* Перенесено или отменено: время зачёркнуто, причина видна сразу */
+.row.off .time, .crow.off .time { color: var(--muted-2); text-decoration: line-through; text-decoration-thickness: 2px; }
+.row.off .row-title, .crow.off .title { color: var(--muted); }
+.off-mark { font-family: var(--f-head); font-weight: 500; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+
 .tag {
   padding: 4px 8px; border-radius: 6px; border: 1.5px solid currentColor;
   font-family: var(--f-head); font-weight: 500; font-size: 12px; letter-spacing: .06em; flex-shrink: 0;
@@ -311,6 +316,7 @@ label.list-row { cursor: pointer; min-height: 52px; }
 .side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .side .logo { width: 64px; height: 64px; font-size: 13px; }
 .side-name { font-family: var(--f-head); font-weight: 600; font-size: 20px; line-height: 1.1; text-align: center; }
+.off-time { text-decoration: line-through; text-decoration-thickness: 3px; opacity: .6; }
 .event-date { margin: 0; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.35); font-size: 14px; text-align: center; }
 
 .empty { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 18px; border-radius: 22px; border: 1.5px dashed var(--line-2); }

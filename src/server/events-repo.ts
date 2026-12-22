@@ -81,8 +81,23 @@ export async function getEvent(id: string, lang: Lang = "ru"): Promise<SportEven
   return rows[0] ? (await withLogos([rowToEvent(rows[0], lang)]))[0] : null;
 }
 
-/** Вставка или обновление по (source, external_id). Возвращает число затронутых строк. */
-export async function upsertEvents(events: NormalizedEvent[]): Promise<number> {
+/** Вставка или обновление по id. Возвращает число затронутых строк. */
+export const upsertEvents = (events: NormalizedEvent[]) =>
+  writeEvents(events, `sport = EXCLUDED.sport, title = EXCLUDED.title, tournament = EXCLUDED.tournament,
+           source = EXCLUDED.source, external_id = EXCLUDED.external_id,
+           short_name = EXCLUDED.short_name, stage = EXCLUDED.stage, participants = EXCLUDED.participants,
+           starts_at = EXCLUDED.starts_at, duration_min = EXCLUDED.duration_min, status = EXCLUDED.status,
+           venue_city = EXCLUDED.venue_city, venue_tz = EXCLUDED.venue_tz, segments = EXCLUDED.segments,
+           raw = EXCLUDED.raw, i18n = EXCLUDED.i18n,
+           -- источник временно не отдал результат (сбой запроса) — не стираем уже известный
+           result = COALESCE(EXCLUDED.result, events.result), updated_at = now()`);
+
+/** Запасной источник: добавить события, которых нет, и результаты там, где их ещё нет. Остальное не меняется. */
+export const fillEvents = (events: NormalizedEvent[]) =>
+  writeEvents(events, `result = EXCLUDED.result, source = EXCLUDED.source, updated_at = now()
+           WHERE events.result IS NULL AND EXCLUDED.result IS NOT NULL`);
+
+async function writeEvents(events: NormalizedEvent[], onConflict: string): Promise<number> {
   if (!events.length) return 0;
   const client = await db().connect();
   try {
@@ -93,14 +108,7 @@ export async function upsertEvents(events: NormalizedEvent[]): Promise<number> {
         `INSERT INTO events (id, source, external_id, sport, title, tournament, short_name, stage,
            participants, starts_at, duration_min, status, venue_city, venue_tz, segments, raw, i18n, result)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-         ON CONFLICT (source, external_id) DO UPDATE SET
-           sport = EXCLUDED.sport, title = EXCLUDED.title, tournament = EXCLUDED.tournament,
-           short_name = EXCLUDED.short_name, stage = EXCLUDED.stage, participants = EXCLUDED.participants,
-           starts_at = EXCLUDED.starts_at, duration_min = EXCLUDED.duration_min, status = EXCLUDED.status,
-           venue_city = EXCLUDED.venue_city, venue_tz = EXCLUDED.venue_tz, segments = EXCLUDED.segments,
-           raw = EXCLUDED.raw, i18n = EXCLUDED.i18n,
-           -- источник временно не отдал результат (сбой запроса) — не стираем уже известный
-           result = COALESCE(EXCLUDED.result, events.result), updated_at = now()`,
+         ON CONFLICT (id) DO UPDATE SET ${onConflict}`,
         [
           e.id, e.source, e.externalId, e.sport, e.title, e.tournament, e.shortName ?? null, e.stage ?? null,
           JSON.stringify(e.participants), e.startsAt, e.durationMin, e.status ?? null,

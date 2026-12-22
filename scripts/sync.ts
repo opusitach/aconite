@@ -1,5 +1,5 @@
 /**
- * Разовая синхронизация источников. Запуск: npm run sync [-- jolpica]
+ * Разовая синхронизация источников. Запуск: npm run sync [-- openf1]
  */
 import { closeDb } from "../src/server/db";
 import { syncAll } from "../src/server/sync";
@@ -9,7 +9,7 @@ async function main() {
   const started = Date.now();
   const results = await syncAll(process.argv.slice(2), (source) => console.log(`… ${source}`));
   for (const [source, r] of Object.entries(results)) {
-    console.log(r.ok ? `✔ ${source}: ${r.upserted} событий, ${r.teams} команд` : `✘ ${source}: ${r.error}`);
+    console.log(r.backup ? `⚠ ${source}: ${r.error}; взято из ${r.backup}: ${r.upserted}` : r.ok ? `✔ ${source}: ${r.upserted} событий, ${r.teams} команд` : `✘ ${source}: ${r.error}`);
   }
   console.log(`Готово за ${Math.round((Date.now() - started) / 1000)} с`);
   if (Object.values(results).some((r) => !r.ok)) process.exitCode = 1;

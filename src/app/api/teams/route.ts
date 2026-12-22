@@ -31,5 +31,9 @@ export async function GET(req: NextRequest) {
   const league = (sp.get("league") ?? "").slice(0, 40);
   const limit = Math.min(Math.max(Number(sp.get("limit")) || 30, 1), 100);
   if (!sports.length) return NextResponse.json({ teams: [] });
-  return NextResponse.json({ teams: await findTeams(sports, q, limit, league, lang) });
+  try {
+    return NextResponse.json({ teams: await findTeams(sports, q, limit, league, lang) });
+  } catch {
+    return NextResponse.json({ teams: [] }, { status: 503 });
+  }
 }

@@ -53,7 +53,7 @@ export function getMockEvents(anchorTz = "Europe/Prague", now = new Date()): Spo
       participants: [],
       startsAt: past(200),
       durationMin: 60,
-      source: "Jolpica-F1",
+      source: "OpenF1",
       venue: bahrain,
     },
     {
@@ -65,7 +65,7 @@ export function getMockEvents(anchorTz = "Europe/Prague", now = new Date()): Spo
       participants: [],
       startsAt: past(20),
       durationMin: 60,
-      source: "Jolpica-F1",
+      source: "OpenF1",
       venue: bahrain,
       segments: ["Q1", "Q2", "Q3"],
     },
@@ -116,7 +116,7 @@ export function getMockEvents(anchorTz = "Europe/Prague", now = new Date()): Spo
       participants: [],
       startsAt: at(1, 16),
       durationMin: 120,
-      source: "Jolpica-F1",
+      source: "OpenF1",
       venue: bahrain,
     },
     {
