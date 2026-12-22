@@ -1,13 +1,13 @@
 import { type NextRequest } from "next/server";
+import { calDate, calEnd, calTitle } from "@/lib/calendar";
 import { eventSubtitle } from "@/lib/events";
 import { getEventById } from "@/server/events-service";
 
 export const dynamic = "force-dynamic";
 
-const icsDate = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const esc = (s: string) => s.replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
 
-/** GET /api/events/:id/ics — экспорт события в календарь. */
+/** GET /api/events/:id/ics — событие файлом .ics. С ?open=1 браузер открывает его, а не скачивает: iPhone сразу предлагает добавить в календарь. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const tz = req.nextUrl.searchParams.get("tz") ?? "Europe/Prague";
@@ -16,8 +16,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (e === undefined) return new Response("Service unavailable", { status: 503 });
   if (!e) return new Response("Not found", { status: 404 });
 
-  const start = new Date(e.startsAt);
-  const end = new Date(start.getTime() + e.durationMin * 60_000);
   const body = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -25,10 +23,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${e.id}@aconite`,
-    `DTSTAMP:${icsDate(new Date())}`,
-    `DTSTART:${icsDate(start)}`,
-    `DTEND:${icsDate(end)}`,
-    `SUMMARY:${esc(e.sport === "f1" ? `${e.title} · ${e.tournament}` : e.title)}`,
+    `DTSTAMP:${calDate(new Date())}`,
+    `DTSTART:${calDate(new Date(e.startsAt))}`,
+    `DTEND:${calDate(calEnd(e))}`,
+    `SUMMARY:${esc(calTitle(e))}`,
     `DESCRIPTION:${esc(eventSubtitle(e))}`,
     `LOCATION:${esc(e.venue.city)}`,
     "BEGIN:VALARM",
@@ -43,7 +41,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   return new Response(body, {
     headers: {
       "content-type": "text/calendar; charset=utf-8",
-      "content-disposition": `attachment; filename="${e.id}.ics"`,
+      "content-disposition": `${req.nextUrl.searchParams.has("open") ? "inline" : "attachment"}; filename="${e.id}.ics"`,
     },
   });
 }

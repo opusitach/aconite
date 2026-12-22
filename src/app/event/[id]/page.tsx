@@ -7,6 +7,7 @@ import type { F1Result } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { cityForTz, REMINDER_LEADS } from "@/lib/catalog";
+import { googleCalendarUrl, isApplePhone } from "@/lib/calendar";
 import { eventStatus, eventSubtitle, isOff } from "@/lib/events";
 import { dayKey, formatDayLong, formatDuration, formatTime, offsetLabel } from "@/lib/time";
 import { getWebApp, haptic } from "@/lib/telegram";
@@ -37,8 +38,23 @@ function EventView({ e }: { e: SportEvent }) {
     update((p) => ({ eventReminders: { ...p.eventReminders, [e.id]: lead === id ? null : id } }));
   };
 
+  const icsUrl = () => `${location.origin}/api/events/${e.id}/ics?tz=${encodeURIComponent(profile.tz)}&lang=${lang}`;
+
+  // Сразу открываем календарь: iPhone — событие в браузере, остальные — заполненное событие в Google Календаре.
+  // Для Google просим Chrome: во встроенном браузере Telegram нет входа в аккаунт
+  const addToCalendar = () => {
+    haptic();
+    const wa = getWebApp();
+    const apple = isApplePhone(wa?.platform);
+    const url = apple ? `${icsUrl()}&open=1` : googleCalendarUrl(e);
+    if (wa) wa.openLink(url, apple ? undefined : { try_browser: "google-chrome" });
+    else if (apple) window.location.href = url;
+    else window.open(url, "_blank", "noopener");
+  };
+
+  // Для остальных календарей (Samsung, Outlook) — файл
   const downloadIcs = () => {
-    const url = `${location.origin}/api/events/${e.id}/ics?tz=${encodeURIComponent(profile.tz)}&lang=${lang}`;
+    const url = icsUrl();
     const wa = getWebApp();
     if (wa?.downloadFile && wa.isVersionAtLeast("8.0")) wa.downloadFile({ url, file_name: `${e.id}.ics` });
     else if (wa) wa.openLink(url);
@@ -131,9 +147,10 @@ function EventView({ e }: { e: SportEvent }) {
 
       {!off && (
         <div className="bottom">
-          <button type="button" className="btn-outline" onClick={downloadIcs}>
-            <IconCalendar /> {m.event.ics}
+          <button type="button" className="btn-outline" onClick={addToCalendar}>
+            <IconCalendar /> {m.event.addCal}
           </button>
+          <button type="button" className="btn-text" onClick={downloadIcs}>{m.event.ics}</button>
         </div>
       )}
     </main>

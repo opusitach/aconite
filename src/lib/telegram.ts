@@ -30,7 +30,7 @@ export interface TelegramWebApp {
   setBackgroundColor(color: string): void;
   setBottomBarColor?(color: string): void;
   disableVerticalSwipes?(): void;
-  openLink(url: string, opts?: { try_instant_view?: boolean }): void;
+  openLink(url: string, opts?: { try_instant_view?: boolean; /** Название браузера, например google-chrome; нет такого — откроется обычный */ try_browser?: string }): void;
   downloadFile?(params: { url: string; file_name: string }, cb?: (ok: boolean) => void): void;
   BackButton: BottomButtonLike & { isVisible: boolean };
   HapticFeedback: {

@@ -235,6 +235,7 @@ input { font: inherit; color: inherit; }
   display: flex; align-items: center; justify-content: center; gap: 10px;
   font-family: var(--f-head); font-weight: 500; font-size: 15px; letter-spacing: .08em;
 }
+.btn-text { min-height: 44px; margin-top: -8px; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--muted); }
 .btn-white-outline {
   width: 44px; height: 44px; border-radius: 12px; border: 1.5px solid #fff; background: transparent; color: #fff;
   display: flex; align-items: center; justify-content: center;
