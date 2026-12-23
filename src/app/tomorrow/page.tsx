@@ -6,6 +6,7 @@ import { cityForTz, SPORTS } from "@/lib/catalog";
 import { eventSubtitle, isOff, sportTag } from "@/lib/events";
 import { addDays, dayKey, formatDayLong, formatDayShort, formatDayWithPreposition, formatTime, offsetLabel } from "@/lib/time";
 import { CalendarCounter } from "@/components/calendar";
+import { EventLink } from "@/components/event-link";
 import { Avatar, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { EventRow, Skeleton } from "@/components/event-rows";
 import { ReminderToggle } from "@/components/next-card";
@@ -61,7 +62,7 @@ function Tomorrow() {
       ) : (
         <>
           {main ? (
-            <Link href={`/event/${main.id}`} className="card-dark">
+            <EventLink id={main.id} className="card-dark">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span className="kicker" style={{ color: "var(--on-dark)" }}>{m.tomorrow.main}</span>
                 <span className="tag" style={{ color: "var(--on-dark-2)" }}>{sportTag(main, lang)}</span>
@@ -78,7 +79,7 @@ function Tomorrow() {
                 </span>
               </div>
               <ReminderToggle e={main} variant="wide" />
-            </Link>
+            </EventLink>
           ) : (
             <div className="empty">
               <b>{m.tomorrow.empty}</b>

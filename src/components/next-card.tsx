@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { eventSubtitle } from "@/lib/events";
 import { formatDuration, formatTime } from "@/lib/time";
 import { haptic } from "@/lib/telegram";
 import type { SportEvent } from "@/lib/types";
 import { IconBell, IconBellOff } from "./icons";
+import { EventLink } from "./event-link";
 import { Logo } from "./ui";
 import { useReminder } from "./event-rows";
 
@@ -67,7 +67,7 @@ export function NextCard({ e }: { e: SportEvent }) {
   const { profile, now, m, lang } = useApp();
   const start = new Date(e.startsAt);
   return (
-    <Link href={`/event/${e.id}`} className="card-accent">
+    <EventLink id={e.id} className="card-accent">
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         <span className="kicker sm">{m.next.kicker(formatDuration(start.getTime() - now.getTime(), lang))}</span>
         <h2
@@ -104,6 +104,6 @@ export function NextCard({ e }: { e: SportEvent }) {
         </span>
         <ReminderToggle e={e} variant="icon" />
       </div>
-    </Link>
+    </EventLink>
   );
 }

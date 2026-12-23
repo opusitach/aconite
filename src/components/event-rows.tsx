@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { eventStatus, eventSubtitle, isOff, sportTag } from "@/lib/events";
 import { formatTime } from "@/lib/time";
@@ -8,6 +7,7 @@ import { f1Summary, scoreText } from "@/lib/results";
 import type { ReminderLead, SportEvent } from "@/lib/types";
 import { Logos } from "./ui";
 import { SportIcon } from "./icons";
+import { EventLink } from "./event-link";
 
 export function useReminder(e: SportEvent): ReminderLead | null {
   const { profile } = useApp();
@@ -28,7 +28,7 @@ export function EventRow({ e }: { e: SportEvent }) {
   const f1 = finished && !hide ? f1Summary(e, m, lang) : undefined;
   const sub = finished ? `${e.sport === "f1" ? m.common.f1 : e.tournament} · ${f1 ?? m.common.finished}` : eventSubtitle(e);
   return (
-    <Link href={`/event/${e.id}`} className={`row${finished ? " finished" : off ? " off" : ""}`}>
+    <EventLink id={e.id} className={`row${finished ? " finished" : off ? " off" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
       {e.participants.length > 0 && <Logos items={e.participants} />}
       <div className="row-main">
@@ -44,7 +44,7 @@ export function EventRow({ e }: { e: SportEvent }) {
       ) : (
         <span className={`tag${finished ? " dim" : ""}`}>{sportTag(e, lang)}</span>
       )}
-    </Link>
+    </EventLink>
   );
 }
 
@@ -55,7 +55,7 @@ export function CompactRow({ e }: { e: SportEvent }) {
   const off = isOff(e);
   const score = profile.showScores ? scoreText(e, m)?.split(" ")[0] : undefined;
   return (
-    <Link href={`/event/${e.id}`} className={`crow${status === "finished" ? " finished" : off ? " off" : ""}`}>
+    <EventLink id={e.id} className={`crow${status === "finished" ? " finished" : off ? " off" : ""}`}>
       <span className="time">{formatTime(new Date(e.startsAt), profile.tz)}</span>
       <span className="icon-slot">
         {e.participants.length ? (
@@ -73,7 +73,7 @@ export function CompactRow({ e }: { e: SportEvent }) {
       ) : (
         <span className="mini-tag">{sportTag(e, lang)}</span>
       )}
-    </Link>
+    </EventLink>
   );
 }
 

@@ -187,12 +187,13 @@ export function Logos({ items, size = 30 }: { items: Participant[]; size?: numbe
 }
 
 /** Кнопка «назад»: в Telegram — нативная BackButton, плюс видимая кнопка в шапке как в макете. */
-export function BackButton({ href }: { href?: string }) {
+export function BackButton({ href, onBack }: { href?: string; onBack?: () => void }) {
   const router = useRouter();
   const { m } = useApp();
-  const go = () => (href ? router.push(href) : router.back());
+  const go = () => (onBack ? onBack() : href ? router.push(href) : router.back());
 
-  useEffect(() => {
+  // Layout: обычные эффекты React откладывает до конца анимации открытия — кнопка появлялась бы с опозданием
+  useLayoutEffect(() => {
     const wa = getWebApp();
     if (!wa) return;
     const handler = () => go();
@@ -203,7 +204,7 @@ export function BackButton({ href }: { href?: string }) {
       wa.BackButton.hide();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [href]);
+  }, [href, onBack]);
 
   return (
     <button type="button" className="btn-icon" aria-label={m.common.back} onClick={go}>

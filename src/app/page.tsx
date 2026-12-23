@@ -6,6 +6,7 @@ import { eventStatus, isOff } from "@/lib/events";
 import { cityForTz } from "@/lib/catalog";
 import { dayKey, formatDayLong, formatTime, offsetLabel, formatDayWithPreposition } from "@/lib/time";
 import { CalendarCounter } from "@/components/calendar";
+import { EventLink } from "@/components/event-link";
 import { Avatar, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { EventRow, Skeleton } from "@/components/event-rows";
 import { NextCard } from "@/components/next-card";
@@ -19,7 +20,7 @@ function LiveCard({ e }: { e: SportEvent }) {
   const segs = e.segments ?? [];
   const segIdx = segs.length ? Math.min(Math.floor(elapsed / ((e.durationMin * 60000) / segs.length)), segs.length - 1) : -1;
   return (
-    <Link href={`/event/${e.id}`} className="card-dark">
+    <EventLink id={e.id} className="card-dark">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="kicker">
           <span className="live-dot" aria-hidden="true" />{m.today.onAir}
@@ -43,7 +44,7 @@ function LiveCard({ e }: { e: SportEvent }) {
           ))}
         </div>
       )}
-    </Link>
+    </EventLink>
   );
 }
 

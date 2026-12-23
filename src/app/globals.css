@@ -416,11 +416,39 @@ label.list-row { cursor: pointer; min-height: 52px; }
 @keyframes cal-pick { from { opacity: 0; transform: scale(.5); } }
 @keyframes cal-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } }
 
+/* ── Открытие и закрытие события: карточка вырастает в шапку и сжимается обратно (components/event-link.tsx) */
+:root { --event-hero-radius: 22px; }
+.event-hero { background: var(--accent); color: #fff; border-radius: var(--event-hero-radius); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+/* Под шапкой строки поднимаются друг за другом */
+.screen.event > :not(.topbar, .event-hero) { animation: event-in .36s cubic-bezier(.22, 1, .36, 1) .18s backwards; }
+.screen.event > :nth-child(3) { animation-delay: .1s; }
+.screen.event > :nth-child(4) { animation-delay: .14s; }
+@keyframes event-in { from { opacity: 0; transform: translate3d(0, 16px, 0); } }
+
+/* Прежнее содержимое гаснет быстро, новое проявляется чуть позже: тексты не накладываются друг на друга */
+::view-transition { pointer-events: none; background: var(--bg); }
+::view-transition-old(*) { animation: event-fade .11s ease-in reverse both; mix-blend-mode: normal; }
+::view-transition-new(*) { animation: event-fade .2s ease-out .07s both; mix-blend-mode: normal; }
+::view-transition-group(.event-morph) { animation-duration: .4s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+/* Пока содержимое сменяется, карточка сплошная: при открытии — цвета шапки, при закрытии — цвета карточки списка */
+/* Скругление меняется вместе с размером: у карточки и шапки оно разное, иначе в конце углы дёргались бы */
+::view-transition-image-pair(.event-morph) { overflow: clip; background: var(--accent); animation: event-round .4s cubic-bezier(.32, .72, 0, 1) both; }
+::view-transition-image-pair(.event-close) { background: var(--event-card, transparent); animation-name: event-unround; animation-duration: .32s; }
+/* Закрытие короче открытия */
+::view-transition-group(.event-close) { animation-duration: .32s; }
+/* Карточки на прежнем экране нет — шапка растворяется на месте */
+::view-transition-old(.event-close):only-child { animation: event-gone .14s ease-out both; }
+@keyframes event-fade { from { opacity: 0; } }
+@keyframes event-round { from { border-radius: var(--event-card-radius, 16px); } to { border-radius: var(--event-hero-radius); } }
+@keyframes event-unround { from { border-radius: var(--event-hero-radius); } to { border-radius: var(--event-card-radius, var(--event-hero-radius)); } }
+@keyframes event-gone { to { opacity: 0; transform: translate3d(0, 24px, 0); } }
+
 /* В телефоне выключены анимации — панель просто проявляется */
 @media (prefers-reduced-motion: reduce) {
   .cal-sheet { transform: none; opacity: 0; transition: opacity .15s !important; }
   .cal[data-state="open"] .cal-sheet { opacity: 1; }
   .cal-open svg { transition: none; }
   .screen[data-enter] *, .screen[data-enter] .tabs::before { animation: none !important; }
+  .screen.event > *, ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .cal .cal-month, .cal .cal-day, .cal .cal-day::before, .cal .cal-list * { animation: none !important; }
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { eventDay, isOff, matchesProfile, sportTag } from "@/lib/events";
 import { getWebApp, haptic } from "@/lib/telegram";
@@ -9,6 +8,7 @@ import { addDays, dayKey, formatDayMonth, formatDayShort, formatMonth, formatTim
 import type { CalendarEvent } from "@/lib/types";
 import { IconChevron } from "./icons";
 import { Counter } from "./ui";
+import { EventLink } from "./event-link";
 
 /** Текущий месяц и три следующих */
 const MONTHS = 4;
@@ -189,7 +189,7 @@ function CalendarSheet({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(t);
   }, [state, onClose]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current!;
     const root = document.documentElement;
     // На компьютере вместе с прокруткой пропадает и полоса справа — держим её место, чтобы экран не дёрнулся
@@ -212,8 +212,9 @@ function CalendarSheet({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  // Системная «назад» в Telegram закрывает календарь, а не приложение
-  useEffect(() => {
+  // Системная «назад» в Telegram закрывает календарь, а не приложение.
+  // Layout, как у BackButton: иначе при уходе на событие уборка спрятала бы уже его кнопку
+  useLayoutEffect(() => {
     const wa = getWebApp();
     if (!wa) return;
     wa.BackButton.onClick(close);
@@ -362,11 +363,11 @@ function CalendarSheet({ onClose }: { onClose: () => void }) {
             {!list.length && (!unknown || failed) && <span className="muted"> · {unknown ? m.common.noData : m.week.none}</span>}
           </h2>
           {list.map((e, i) => (
-            <Link key={e.id} href={`/event/${e.id}`} className={`crow${isOff(e) ? " off" : ""}`} style={{ "--i": Math.min(i, 5) } as React.CSSProperties}>
+            <EventLink key={e.id} id={e.id} className={`crow${isOff(e) ? " off" : ""}`} style={{ "--i": Math.min(i, 5) } as React.CSSProperties}>
               <span className={`time${e.timeTbd ? " tbd" : ""}`}>{e.timeTbd ? m.calendar.tbd : formatTime(new Date(e.startsAt), profile.tz)}</span>
               <span className="title">{e.sport === "f1" ? `${e.title} · ${e.shortName ?? e.tournament}` : e.title}</span>
               {isOff(e) ? <span className="off-mark">{m.event.status[e.status]}</span> : <span className="mini-tag">{sportTag(e, lang)}</span>}
-            </Link>
+            </EventLink>
           ))}
         </div>
       </div>
