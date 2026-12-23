@@ -5,7 +5,8 @@ import { useApp } from "@/lib/store";
 import { cityForTz, SPORTS } from "@/lib/catalog";
 import { eventSubtitle, isOff, sportTag } from "@/lib/events";
 import { addDays, dayKey, formatDayLong, formatDayShort, formatDayWithPreposition, formatTime, offsetLabel } from "@/lib/time";
-import { Avatar, Counter, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
+import { CalendarCounter } from "@/components/calendar";
+import { Avatar, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { EventRow, Skeleton } from "@/components/event-rows";
 import { ReminderToggle } from "@/components/next-card";
 import { IconBell, IconChevron, SportIcon } from "@/components/icons";
@@ -16,6 +17,7 @@ function Tomorrow() {
   const all = myEvents.filter((e) => dayKey(new Date(e.startsAt), profile.tz) === key);
   // Что действительно состоится: перенесённые и отменённые видны только строкой с пометкой
   const list = all.filter((e) => !isOff(e));
+  const hasToday = myEvents.some((e) => !isOff(e) && dayKey(new Date(e.startsAt), profile.tz) === dayKey(now, profile.tz));
   // Ближайшее завтра — первое по времени (myEvents уже отсортированы по началу)
   const main = list[0];
   const rest = all.filter((e) => e !== main);
@@ -32,11 +34,10 @@ function Tomorrow() {
   return (
     <main className="screen">
       <div className="topbar">
-        <Counter
+        <CalendarCounter
           main={eventsError ? m.common.noData : m.events(list.length)}
           rest={formatDayShort(key, lang)}
-          total={list.length}
-          on={0}
+          states={[hasToday, list.length > 0]}
         />
         <div className="topbar-actions">
           <TzButton />

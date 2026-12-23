@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "@/lib/store";
 import { getWebApp, haptic } from "@/lib/telegram";
 import { offsetLabel } from "@/lib/time";
@@ -25,18 +25,23 @@ export function Counter({
   total = 0,
   on = 0,
   states,
+  icon,
 }: {
   main: string;
   rest?: string;
   total?: number;
   on?: number;
+  /** Полоска — день (сегодня 1, завтра 2, неделя 7), цветная — в этот день есть события. Без states — шаги: total и on */
   states?: boolean[];
+  /** Значок после текста: счётчик можно нажать */
+  icon?: React.ReactNode;
 }) {
   return (
     <div className="counter">
       <div className="counter-text">
         <span>{main}</span>
         {rest && <span className="muted">{rest}</span>}
+        {icon}
       </div>
       <Pips states={states ?? Array.from({ length: total }, (_, i) => i < on)} />
     </div>
@@ -64,22 +69,51 @@ export function TzButton() {
   );
 }
 
-export function Tabs({ active }: { active: "today" | "tomorrow" | "week" }) {
+type TabId = "today" | "tomorrow" | "week";
+const TAB_ORDER: TabId[] = ["today", "tomorrow", "week"];
+/** Сколько на экране держится data-enter: чуть дольше самих анимаций в globals.css */
+const TAB_ENTER_MS = 500;
+/** С какой вкладки нажали. У каждой вкладки своя страница со своими Tabs, поэтому помним здесь */
+let tabFrom: TabId | null = null;
+
+export function Tabs({ active }: { active: TabId }) {
   const { m } = useApp();
+  const ref = useRef<HTMLElement>(null);
+  const index = TAB_ORDER.indexOf(active);
+
+  // До первой отрисовки: плашка начинает с прежнего места, содержимое — сбоку. Открыли не с вкладки — без анимации
+  useLayoutEffect(() => {
+    const nav = ref.current!;
+    const screen = nav.closest<HTMLElement>(".screen");
+    if (!screen || !tabFrom || tabFrom === active) return;
+    const from = TAB_ORDER.indexOf(tabFrom);
+    nav.style.setProperty("--shift", String(from - index));
+    nav.querySelectorAll<HTMLElement>(".tab")[from].dataset.was = "";
+    screen.dataset.enter = from < index ? "next" : "prev";
+    const t = setTimeout(() => {
+      tabFrom = null;
+      delete screen.dataset.enter;
+    }, TAB_ENTER_MS);
+    return () => clearTimeout(t);
+  }, [active, index]);
+
   const items = [
     { id: "today", href: "/", label: m.common.today },
     { id: "tomorrow", href: "/tomorrow", label: m.common.tomorrow },
     { id: "week", href: "/week", label: m.common.week },
   ] as const;
   return (
-    <nav className="tabs" aria-label={m.common.period}>
+    <nav ref={ref} className="tabs" style={{ "--i": index } as React.CSSProperties} aria-label={m.common.period}>
       {items.map((it) => (
         <Link
           key={it.id}
           href={it.href}
           className="tab"
           aria-current={active === it.id ? "page" : undefined}
-          onClick={() => haptic()}
+          onClick={() => {
+            haptic();
+            tabFrom = active;
+          }}
           replace
         >
           {it.label}

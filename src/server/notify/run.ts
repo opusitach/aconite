@@ -34,7 +34,7 @@ export async function upcomingEvents(now = new Date(), lang: "ru" | "en" = "ru")
   return events.filter((e) => !e.id.startsWith("demo-"));
 }
 
-/** События для /next: источники отдают матчи на 3 недели вперёд, F1 — весь сезон, между сезонами пауза до 4 месяцев */
+/** События для /next: источники отдают матчи на 4 месяца вперёд, F1 — весь сезон, между сезонами пауза до 4 месяцев */
 export async function futureEvents(now: Date, lang: "ru" | "en"): Promise<SportEvent[]> {
   const events = await listEvents(now, new Date(now.getTime() + 150 * 24 * 3600_000), lang);
   return events.filter((e) => !e.id.startsWith("demo-"));

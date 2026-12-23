@@ -5,7 +5,8 @@ import { useApp } from "@/lib/store";
 import { eventStatus, isOff } from "@/lib/events";
 import { cityForTz } from "@/lib/catalog";
 import { dayKey, formatDayLong, formatTime, offsetLabel, formatDayWithPreposition } from "@/lib/time";
-import { Avatar, Counter, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
+import { CalendarCounter } from "@/components/calendar";
+import { Avatar, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { EventRow, Skeleton } from "@/components/event-rows";
 import { NextCard } from "@/components/next-card";
 import type { SportEvent } from "@/lib/types";
@@ -71,11 +72,10 @@ function Today() {
     <main className="screen">
       <div className="grid-deco" aria-hidden="true" />
       <div className="topbar">
-        <Counter
+        <CalendarCounter
           main={eventsError ? m.common.noData : planned.length ? m.today.event(idx) : m.today.none}
           rest={planned.length ? `/${String(planned.length).padStart(2, "0")}` : undefined}
-          total={planned.length}
-          on={idx}
+          states={[planned.length > 0]}
         />
         <div className="topbar-actions">
           <TzButton />

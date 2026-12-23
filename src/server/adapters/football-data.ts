@@ -1,6 +1,6 @@
 import { CLUBS_RU, cleanClubName } from "./football-names";
 import type { ScoreResult } from "@/lib/types";
-import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
+import { DAYS_AHEAD, fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
 
 /**
  * Адаптер football-data.org (бесплатный план: 10 запросов/мин, 12 турниров, расписание с задержкой).
@@ -10,9 +10,8 @@ import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTe
 const BASE = "https://api.football-data.org/v4";
 /** Пауза между запросами: 10 запросов/мин → не чаще раза в 6 с, берём с запасом */
 const GAP_MS = 6500;
-/** Окно синхронизации матчей: от «вчера» до +21 дня */
+/** Окно синхронизации матчей: от «вчера» до DAYS_AHEAD */
 const DAYS_BACK = 2;
-const DAYS_AHEAD = 21;
 
 /** Код турнира → [название, домашний часовой пояс или null для еврокубков] */
 export const COMPETITIONS: Record<string, { name: string; en: string; tag: string; weight: number }> = {

@@ -103,6 +103,13 @@ const ru = {
     change: "Изменить",
     enable: "Включить",
   },
+  calendar: {
+    open: "Открыть календарь",
+    title: "Календарь",
+    close: "Закрыть календарь",
+    has: "есть события",
+    tbd: "ПОЗЖЕ",
+  },
   week: { title: "Неделя", none: "НЕТ СОБЫТИЙ", todayMark: " · СЕГОДНЯ", tomorrowMark: " · ЗАВТРА" },
   event: {
     status: {
@@ -117,6 +124,7 @@ const ru = {
     noNewDate: "новой даты пока нет",
     tournament: "Турнир",
     startYou: "Начало у тебя",
+    timeTbd: "время ещё не назначено",
     local: "Местное время",
     participants: "Участники",
     yourF1: "Твои",
@@ -268,7 +276,7 @@ const en: Messages = {
     nothing: "Nothing in your profile yet. Add sports or teams.",
     openWeek: "Open the week →",
     toProfile: "Go to profile →",
-    more: "Later today",
+    more: "Also today",
   },
   next: {
     kicker: (d: string) => `NEXT · IN ${d}`,
@@ -294,6 +302,13 @@ const en: Messages = {
     change: "Change",
     enable: "Turn on",
   },
+  calendar: {
+    open: "Open calendar",
+    title: "Calendar",
+    close: "Close calendar",
+    has: "has events",
+    tbd: "TBC",
+  },
   week: { title: "Week", none: "NO EVENTS", todayMark: " · TODAY", tomorrowMark: " · TOMORROW" },
   event: {
     status: {
@@ -308,6 +323,7 @@ const en: Messages = {
     noNewDate: "no new date yet",
     tournament: "Tournament",
     startYou: "Your time",
+    timeTbd: "time to be confirmed",
     local: "Local time",
     participants: "Participants",
     yourF1: "Your picks",

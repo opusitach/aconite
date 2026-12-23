@@ -1,14 +1,15 @@
 import { sportById } from "./catalog";
 import { hasF1Picks } from "./f1-grid";
 import { messages, type Lang } from "./i18n";
-import type { EventStatus, Profile, SportEvent } from "./types";
+import { dayKey } from "./time";
+import type { CalendarEvent, EventStatus, Profile, SportEvent } from "./types";
 
 export function eventStart(e: SportEvent): Date {
   return new Date(e.startsAt);
 }
 
 /** В назначенное время не состоится: перенесено (новой даты пока нет) или отменено */
-export function isOff(e: SportEvent): e is SportEvent & { status: "postponed" | "cancelled" } {
+export function isOff<E extends Pick<SportEvent, "status">>(e: E): e is E & { status: "postponed" | "cancelled" } {
   return e.status === "postponed" || e.status === "cancelled";
 }
 
@@ -26,13 +27,17 @@ export function eventStatus(e: SportEvent, now = new Date()): EventStatus {
 
 /** Событие попадает в расписание, если выбран вид спорта и (для F1) включён весь сезон,
  *  либо участвует хотя бы одна выбранная команда. Если в дисциплине команды не выбраны — показываем всё. */
-export function matchesProfile(e: SportEvent, profile: Profile, teamSportIds: Set<string>): boolean {
+export function matchesProfile(e: Pick<CalendarEvent, "sport" | "participants">, profile: Profile, teamSportIds: Set<string>): boolean {
   if (!profile.sports.includes(e.sport)) return false;
   // Сессии F1 общие для всех: выбран пилот или команда — показываем весь уик-энд
   if (sportById(e.sport).wholeSeason) return profile.f1All || hasF1Picks(profile);
   if (!teamSportIds.has(e.sport)) return true;
   return e.participants.some((p) => profile.teams.includes(p.id));
 }
+
+/** День события YYYY-MM-DD в поясе tz. Время не назначено — дата как у источника, без сдвига по поясу */
+export const eventDay = (e: Pick<SportEvent, "startsAt" | "timeTbd">, tz: string) =>
+  e.timeTbd ? e.startsAt.slice(0, 10) : dayKey(new Date(e.startsAt), tz);
 
 export function eventSubtitle(e: SportEvent): string {
   return [e.tournament, e.stage].filter(Boolean).join(e.sport === "football" ? ", " : " · ");
@@ -54,7 +59,7 @@ const FOOTBALL_TAGS: Record<string, string> = {
   "Лига чемпионов": "ЛЧ",
 };
 
-export function sportTag(e: SportEvent, lang: Lang = "ru"): string {
+export function sportTag(e: Pick<SportEvent, "sport" | "tournament">, lang: Lang = "ru"): string {
   if (e.sport === "football") {
     const tag = FOOTBALL_TAGS[e.tournament];
     if (tag) return tag;

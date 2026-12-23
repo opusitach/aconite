@@ -102,6 +102,11 @@ export function formatDayMonth(key: string, lang: Lang = "ru"): string {
   );
 }
 
+/** «Март» / «March» */
+export function formatMonth(key: string, lang: Lang = "ru"): string {
+  return cap(new Intl.DateTimeFormat(LOCALE[lang], { month: "long", timeZone: "UTC" }).format(keyToDate(key)));
+}
+
 /** «в среду, 18 марта» / «on Wednesday, 18 March» */
 export function formatDayWithPreposition(key: string, lang: Lang = "ru"): string {
   const wd = new Intl.DateTimeFormat(LOCALE[lang], { weekday: "long", timeZone: "UTC" }).format(keyToDate(key));

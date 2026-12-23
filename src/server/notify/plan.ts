@@ -15,7 +15,7 @@
  * дольше, устаревшее уже не шлём (дайджест в обед не нужен).
  */
 import { sportById } from "@/lib/catalog";
-import { eventStatus, isOff, matchesProfile, sportTag } from "@/lib/events";
+import { eventDay, eventStatus, isOff, matchesProfile, sportTag } from "@/lib/events";
 import { isLang, messages, plural as pluralL, type Lang } from "@/lib/i18n";
 import { isPickedRow } from "@/lib/f1-grid";
 import { f1DriverName, f1Status } from "@/lib/results";
@@ -42,6 +42,7 @@ const T = {
     inD: (d: number, h: number) => `через ${d} ${pluralL("ru", d, ["день", "дня", "дней"])}${h ? ` ${h} ч` : ""}`,
     inHM: (h: number, m: number) => `через ${h} ч${m ? ` ${m} мин` : ""}`,
     sameTime: "В это же время",
+    later: "время позже",
     at: (t: string) => `в ${t}`,
     todayAt: (t: string) => `Сегодня в <b>${t}</b>`,
     pens: "пен.",
@@ -58,6 +59,7 @@ const T = {
     inD: (d: number, h: number) => `in ${d} ${d === 1 ? "day" : "days"}${h ? ` ${h} h` : ""}`,
     inHM: (h: number, m: number) => `in ${h} h${m ? ` ${m} min` : ""}`,
     sameTime: "At the same time",
+    later: "time TBC",
     at: (t: string) => `at ${t}`,
     todayAt: (t: string) => `Today at <b>${t}</b>`,
     pens: "pens",
@@ -95,7 +97,7 @@ export function eventsForProfile(profile: Profile, events: SportEvent[]): SportE
 
 /** «19:00 · АПЛ · Ливерпуль — Тоттенхэм» */
 function line(e: SportEvent, tz: string, lang: Lang): string {
-  const time = formatTime(new Date(e.startsAt), tz);
+  const time = e.timeTbd ? T[lang].later : formatTime(new Date(e.startsAt), tz);
   const tag = sportTag(e, lang);
   const title = e.sport === "f1" ? `${e.shortName ?? e.tournament}: ${e.title}` : e.title;
   return `<b>${time}</b> · ${escapeHtml(tag)} · ${escapeHtml(title)}`;
@@ -129,13 +131,13 @@ export function nextEvent(profile: Profile, events: SportEvent[], now: Date): { 
   const start = new Date(e.startsAt);
   const min = Math.max(1, Math.round((start.getTime() - now.getTime()) / 60_000));
   const when =
-    min >= 1440 ? t.inD(Math.floor(min / 1440), Math.floor((min % 1440) / 60)) : min >= 60 ? t.inHM(Math.floor(min / 60), min % 60) : t.inMin(min);
+    min >= 1440 ? t.inD(Math.floor(min / 1440), e.timeTbd ? 0 : Math.floor((min % 1440) / 60)) : min >= 60 ? t.inHM(Math.floor(min / 60), min % 60) : t.inMin(min);
   const title = e.sport === "f1" ? `${e.shortName ?? e.tournament}: ${e.title}` : e.title;
   const sub = [messages(lang).sports[e.sport]?.name ?? sportById(e.sport).name, e.tournament, e.stage].filter(Boolean).join(" · ");
   const same = future.slice(1).filter((x) => x.startsAt === e.startsAt);
   const html = [
     `⏭ <b>${escapeHtml(title)}</b> — ${when}`,
-    `${escapeHtml(formatDayLong(dayKey(start, tz), lang))}, <b>${formatTime(start, tz)}</b>`,
+    `${escapeHtml(formatDayLong(eventDay(e, tz), lang))}, <b>${e.timeTbd ? t.later : formatTime(start, tz)}</b>`,
     escapeHtml(sub),
     ...(same.length ? ["", `${t.sameTime}:`, list(same, tz, lang)] : []),
   ].join("\n");
@@ -217,7 +219,8 @@ export function planNotifications(profile: Profile, events: SportEvent[], now: D
   // Напоминания
   for (const e of eventsForProfile(profile, events)) {
     const lead = leadFor(profile, e);
-    if (!lead) continue;
+    // Время не назначено — напомним, когда источник его пришлёт
+    if (!lead || e.timeTbd) continue;
     const start = new Date(e.startsAt);
     if (start <= now) continue;
     // В ключе время начала: если матч перенесли, напомним заново о новом времени

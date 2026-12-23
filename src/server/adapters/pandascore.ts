@@ -1,7 +1,7 @@
 import type { ScoreResult } from "@/lib/types";
 import type { SportId } from "@/lib/types";
 import { TBD, TBD_EN, esportsStage, esportsStageEn, esportsTournament, esportsTournamentEn } from "./esports-names";
-import { fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
+import { DAYS_AHEAD, fetchJson, sleep, type Adapter, type NormalizedEvent, type NormalizedTeam } from "./types";
 
 /**
  * Адаптер PandaScore (бесплатный план Fixtures: 1000 запросов/ч). Ключ — PANDASCORE_TOKEN, только на сервере.
@@ -22,9 +22,10 @@ const UPCOMING_PAGES = 3;
 const PAST_PAGES = 10;
 /** Сколько дней прошлого смотреть, чтобы понять, кто сейчас «топ-команда» */
 const TOP_WINDOW_DAYS = 30;
-/** Окно событий: от −3 до +21 дня */
+/** Окно событий: от −3 дней до DAYS_AHEAD */
 const DAYS_BACK = 3;
-const DAYS_AHEAD = 21;
+/** Отменённые и перенесённые — только близкие: их не больше страницы, и дальние вытеснили бы нужные */
+const OFF_DAYS_AHEAD = 21;
 
 interface PsTeam {
   id: number;
@@ -120,7 +121,7 @@ export const pandaScore: Adapter = {
       const running = await page(`/${game.slug}/matches/running?per_page=100`);
       // Отменённые и перенесённые: у них нет begin_at, поэтому в запросы выше они не попадают,
       // и матч, отменённый после начала, оставался бы в расписании как обычный
-      const offRange = `range[scheduled_at]=${new Date(now - DAYS_BACK * 86400_000).toISOString()},${new Date(now + DAYS_AHEAD * 86400_000).toISOString()}`;
+      const offRange = `range[scheduled_at]=${new Date(now - DAYS_BACK * 86400_000).toISOString()},${new Date(now + OFF_DAYS_AHEAD * 86400_000).toISOString()}`;
       const off = await page(`/${game.slug}/matches?filter[status]=canceled,postponed&per_page=100&sort=-scheduled_at&${offRange}`);
 
       const topIds = new Set<number>();

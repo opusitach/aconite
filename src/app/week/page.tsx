@@ -4,7 +4,8 @@ import { useApp } from "@/lib/store";
 import { cityForTz } from "@/lib/catalog";
 import { isOff } from "@/lib/events";
 import { addDays, dayKey, formatDayMonth, formatDayShort, offsetLabel } from "@/lib/time";
-import { Avatar, Counter, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
+import { CalendarCounter } from "@/components/calendar";
+import { Avatar, Guard, LoadError, Tabs, TzButton } from "@/components/ui";
 import { CompactRow, Skeleton } from "@/components/event-rows";
 import type { SportEvent } from "@/lib/types";
 
@@ -38,7 +39,7 @@ function Week() {
   return (
     <main className="screen">
       <div className="topbar">
-        <Counter
+        <CalendarCounter
           main={eventsError ? m.common.noData : m.events(total)}
           rest={range}
           states={planned.map((n) => n > 0)}

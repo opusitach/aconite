@@ -43,6 +43,8 @@ export interface SportEvent {
   participants: Participant[];
   /** ISO-строка в UTC */
   startsAt: string;
+  /** Точное время ещё не назначено: в startsAt верна только дата (по UTC) */
+  timeTbd?: boolean;
   durationMin: number;
   status?: EventStatus;
   source: string;
@@ -52,6 +54,11 @@ export interface SportEvent {
   /** Результат: счёт матча (в том числе текущий) или протокол сессии F1 */
   result?: EventResult;
 }
+
+/** Событие для календаря на несколько месяцев: только то, что нужно для отметки дня и строки списка */
+export type CalendarEvent = Pick<SportEvent, "id" | "sport" | "title" | "tournament" | "shortName" | "startsAt" | "timeTbd" | "status"> & {
+  participants: Pick<Participant, "id">[];
+};
 
 /** Счёт матча: scores — по участникам в порядке participants (голы или выигранные карты) */
 export interface ScoreResult {

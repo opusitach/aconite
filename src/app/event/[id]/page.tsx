@@ -8,8 +8,8 @@ import { useParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { cityForTz, REMINDER_LEADS } from "@/lib/catalog";
 import { googleCalendarUrl, isApplePhone } from "@/lib/calendar";
-import { eventStatus, eventSubtitle, isOff } from "@/lib/events";
-import { dayKey, formatDayLong, formatDuration, formatTime, offsetLabel } from "@/lib/time";
+import { eventDay, eventStatus, eventSubtitle, isOff } from "@/lib/events";
+import { formatDayLong, formatDuration, formatTime, offsetLabel } from "@/lib/time";
 import { getWebApp, haptic } from "@/lib/telegram";
 import { BackButton, Guard, LoadError, Logo } from "@/components/ui";
 import { useReminder } from "@/components/event-rows";
@@ -23,6 +23,9 @@ function EventView({ e }: { e: SportEvent }) {
   const status = eventStatus(e, now);
   // Перенесено или отменено: прежнее время зачёркнуто, начало и календарь не предлагаем
   const off = isOff(e);
+  // Назначена только дата: ни времени, ни обратного отсчёта, ни кнопки календаря
+  const tbd = !!e.timeTbd && status === "scheduled";
+  const time = tbd ? "—" : formatTime(start, profile.tz);
   const sportName = m.sports[e.sport].name;
   // «Показывать счёт» выключен — результат скрыт, пока не нажмёшь «Показать»
   const [revealed, setRevealed] = useState(false);
@@ -31,7 +34,7 @@ function EventView({ e }: { e: SportEvent }) {
   // Выбранные пилоты и команды F1 — сессия общая для всех, поэтому показываем их отдельной строкой
   const f1Mine = profile.teams.filter(isF1Pick).map((id) => profile.teamCache[id]?.name).filter(Boolean);
   const countdown =
-    status === "scheduled" ? m.event.in(formatDuration(start.getTime() - now.getTime(), lang)) : status === "live" ? m.event.onAir : m.event.status[status].toUpperCase();
+    tbd ? "" : status === "scheduled" ? m.event.in(formatDuration(start.getTime() - now.getTime(), lang)) : status === "live" ? m.event.onAir : m.event.status[status].toUpperCase();
 
   const setLead = (id: (typeof REMINDER_LEADS)[number]["id"]) => {
     haptic();
@@ -41,7 +44,6 @@ function EventView({ e }: { e: SportEvent }) {
   const icsUrl = () => `${location.origin}/api/events/${e.id}/ics?tz=${encodeURIComponent(profile.tz)}&lang=${lang}`;
 
   // Сразу открываем календарь: iPhone — событие в браузере, остальные — заполненное событие в Google Календаре.
-  // Для Google просим Chrome: во встроенном браузере Telegram нет входа в аккаунт
   const addToCalendar = () => {
     haptic();
     const wa = getWebApp();
@@ -80,7 +82,7 @@ function EventView({ e }: { e: SportEvent }) {
             </div>
             <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, paddingTop: 6 }}>
               {/* Есть счёт — он вместо времени начала */}
-              <span className={`num${off ? " off-time" : ""}`} style={{ fontSize: 60 }}>{score ? score.split(" ")[0] : formatTime(start, profile.tz)}</span>
+              <span className={`num${off ? " off-time" : ""}`} style={{ fontSize: 60 }}>{score ? score.split(" ")[0] : time}</span>
               {score?.includes(" ") && <span className="kicker" style={{ fontSize: 11 }}>{score.slice(score.indexOf(" ") + 1)}</span>}
               <span className="kicker" style={{ fontSize: 11 }}>{countdown}</span>
             </span>
@@ -95,11 +97,11 @@ function EventView({ e }: { e: SportEvent }) {
               <span className="kicker" style={{ fontSize: 11 }}>{countdown}</span>
               <span className="h2">{e.title}</span>
             </span>
-            <span className={`num${off ? " off-time" : ""}`} style={{ fontSize: 60 }}>{formatTime(start, profile.tz)}</span>
+            <span className={`num${off ? " off-time" : ""}`} style={{ fontSize: 60 }}>{time}</span>
           </h1>
         )}
         <p className="event-date">
-          {formatDayLong(dayKey(start, profile.tz), lang)} · {status === "postponed" ? m.event.noNewDate : m.event.status[status]}
+          {formatDayLong(eventDay(e, profile.tz), lang)} · {tbd ? m.event.timeTbd : status === "postponed" ? m.event.noNewDate : m.event.status[status]}
         </p>
       </div>
 
@@ -112,13 +114,13 @@ function EventView({ e }: { e: SportEvent }) {
 
       <div className="list">
         <div className="kv"><span>{m.event.tournament}</span><span>{eventSubtitle(e)}</span></div>
-        {!off && (
+        {!off && !tbd && (
           <div className="kv">
             <span>{m.event.startYou}</span>
             <span>{formatTime(start, profile.tz)} · {cityForTz(profile.tz, lang)}, {offsetLabel(profile.tz, start)}</span>
           </div>
         )}
-        {!off && e.venue.city && e.venue.tz !== profile.tz && (
+        {!off && !tbd && e.venue.city && e.venue.tz !== profile.tz && (
           <div className="kv">
             <span>{m.event.local}</span>
             <span>{formatTime(start, e.venue.tz)} · {e.venue.city}, {offsetLabel(e.venue.tz, start)}</span>
@@ -146,7 +148,7 @@ function EventView({ e }: { e: SportEvent }) {
         </div>
       )}
 
-      {!off && (
+      {!off && !tbd && (
         <div className="bottom">
           <button type="button" className="btn-outline" onClick={addToCalendar}>
             <IconCalendar /> {m.event.addCal}

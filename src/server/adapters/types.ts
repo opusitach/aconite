@@ -1,5 +1,8 @@
 import type { SportEvent, SportId } from "@/lib/types";
 
+/** На сколько дней вперёд берём матчи: календарь показывает текущий месяц и три следующих (не больше 123 дней) */
+export const DAYS_AHEAD = 125;
+
 /** Событие от адаптера: единая модель + id у источника и сырая запись для отладки. */
 export interface NormalizedEvent extends SportEvent {
   externalId: string;

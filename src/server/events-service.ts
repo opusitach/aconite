@@ -1,9 +1,10 @@
 import { isAvailable } from "@/lib/catalog";
 import { getMockEvents } from "@/lib/mock-events";
 import { isValidTimezone } from "@/lib/time";
-import type { SportEvent } from "@/lib/types";
+import type { CalendarEvent, SportEvent } from "@/lib/types";
 import { hasDatabase } from "./db";
-import { getEvent as dbGetEvent, listEvents, type Lang } from "./events-repo";
+import { DAYS_AHEAD } from "./adapters/types";
+import { getEvent as dbGetEvent, listCalendar, listEvents, type Lang } from "./events-repo";
 import { ADAPTERS } from "./sync";
 
 /**
@@ -46,6 +47,23 @@ export async function getEvents(tz: string, now = new Date(), lang: Lang = "ru")
     console.error(`[events] БД недоступна${mock ? ", отдаю мок" : ""}:`, errText(err));
     if (!mock) throw err;
     return { events: mockFor(tz, new Set()), source: "mock" };
+  }
+}
+
+/** События для календаря: со вчерашнего дня (в других поясах он ещё идёт) и на всё, что отдают источники */
+export async function getCalendar(tz: string, now = new Date(), lang: Lang = "ru"): Promise<CalendarEvent[]> {
+  const mock = mockAllowed();
+  const fromMock = () =>
+    mockFor(tz, new Set()).map(({ id, sport, title, tournament, shortName, startsAt, status, participants }) => ({
+      id, sport, title, tournament, shortName, startsAt, status, participants: participants.map((p) => ({ id: p.id })),
+    }));
+  if (mock && !hasDatabase()) return fromMock();
+  try {
+    return await listCalendar(new Date(now.getTime() - 2 * DAY), new Date(now.getTime() + DAYS_AHEAD * DAY), lang);
+  } catch (err) {
+    console.error(`[calendar] БД недоступна${mock ? ", отдаю мок" : ""}:`, errText(err));
+    if (!mock) throw err;
+    return fromMock();
   }
 }
 
