@@ -47,7 +47,8 @@ function EventView({ e }: { e: SportEvent }) {
     const wa = getWebApp();
     const apple = isApplePhone(wa?.platform);
     const url = apple ? `${icsUrl()}&open=1` : googleCalendarUrl(e);
-    if (wa) wa.openLink(url, apple ? undefined : { try_browser: "google-chrome" });
+    // Браузер не указываем: иначе Android откроет его, даже если ссылку умеет открывать приложение Календарь
+    if (wa) wa.openLink(url);
     else if (apple) window.location.href = url;
     else window.open(url, "_blank", "noopener");
   };
