@@ -1,5 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { hasDatabase } from "@/server/db";
+import { countVisit } from "@/server/stats";
 import { authFromRequest } from "@/server/telegram-auth";
 import { saveProfile, touchUser } from "@/server/users-repo";
 
@@ -38,7 +39,10 @@ export async function GET(req: NextRequest) {
   const g = guard(req);
   if (g.error) return g.error;
   try {
-    return NextResponse.json(await touchUser(g.user));
+    const saved = await touchUser(g.user);
+    // Счёт посещений — уже после ответа: открытие приложения он не задерживает и сломать не может
+    after(() => countVisit(g.user.id).catch((err) => console.error("[stats] посещение:", err instanceof Error ? err.message || err.name : err)));
+    return NextResponse.json(saved);
   } catch (err) {
     console.error("[profile] GET:", err instanceof Error ? err.message || err.name : err);
     return NextResponse.json({ error: "db error" }, { status: 503 });

@@ -1,13 +1,14 @@
 /**
  * Команды бота: /start, /today, /next, /mute, /language, /help, /privacy, /delete. Выбор в /mute, /language
- * и подтверждение /delete — кнопками под сообщением. Сообщения забираются долгим опросом getUpdates, поэтому публичный адрес (webhook) не нужен — работает и с компьютера.
+ * и подтверждение /delete — кнопками под сообщением. /stats — статистика, отвечает только владельцу (OWNER_TELEGRAM_ID). Сообщения забираются долгим опросом getUpdates, поэтому публичный адрес (webhook) не нужен — работает и с компьютера.
  */
 import type { Profile } from "@/lib/types";
 import type { TelegramUser } from "@/lib/telegram";
 import { dayKey, formatDayMonth, formatTime } from "@/lib/time";
 import { db } from "../db";
 import { detectLang, isLang, LANGS, type Lang } from "@/lib/i18n";
-import { tg, editMessage, sendMessage, escapeHtml, type InlineButton } from "../telegram-bot";
+import { appUrl, tg, editMessage, sendMessage, escapeHtml, type InlineButton } from "../telegram-bot";
+import { getStats, isOwner, ownerId } from "../stats";
 import { deleteUser, mutedUntil, setLanguage, setMute, touchUser } from "../users-repo";
 import { digestText, langOf, nextEvent } from "./plan";
 import { PRIVACY_URL, syncBotProfile } from "./bot-profile";
@@ -80,7 +81,7 @@ const TEXT = {
     languageSet: "Готово, теперь бот и приложение на русском.",
     failed: "Что-то пошло не так. Попробуй ещё раз чуть позже.",
     unknown: "Не знаю такой команды. /help — что я умею.",
-    privacy: `Я храню твой Telegram ID, имя, username, язык Telegram и настройки (часовой пояс, дисциплины, команды, уведомления и их пауза). Больше ничего: ни телефона, ни переписки.\n\nПодробно — <a href="${PRIVACY_URL}">политика конфиденциальности</a>.\n/delete — удалить всё.`,
+    privacy: `Я храню твой Telegram ID, имя, username, язык Telegram и настройки (часовой пояс, дисциплины, команды, уведомления и их пауза). Ещё — когда ты заходишь, но в статистике видны только общие числа, без имён. Телефона и переписки у меня нет.\n\nПодробно — <a href="${PRIVACY_URL}">политика конфиденциальности</a>.\n/delete — удалить всё.`,
     deleteAsk: "Удалить твой профиль? Пропадут часовой пояс, дисциплины, команды, настройки уведомлений и история отправленных сообщений. Вернуть их будет нельзя.",
     deleteYes: "Удалить",
     deleteNo: "Отмена",
@@ -116,7 +117,7 @@ const TEXT = {
     languageSet: "Done, the bot and the app are now in English.",
     failed: "Something went wrong. Please try again a bit later.",
     unknown: "I don't know that command. /help — what I can do.",
-    privacy: `I store your Telegram ID, name, username, Telegram language and your settings (time zone, sports, teams, notifications and their pause). Nothing else: no phone number, no chats.\n\nDetails: <a href="${PRIVACY_URL}">privacy policy</a>.\n/delete — delete everything.`,
+    privacy: `I store your Telegram ID, name, username, Telegram language and your settings (time zone, sports, teams, notifications and their pause). I also note when you last visited, but the statistics show only totals, without names. I have no phone number and no chats.\n\nDetails: <a href="${PRIVACY_URL}">privacy policy</a>.\n/delete — delete everything.`,
     deleteAsk: "Delete your profile? Your time zone, sports, teams, notification settings and message history will be removed. This can't be undone.",
     deleteYes: "Delete",
     deleteNo: "Cancel",
@@ -295,6 +296,17 @@ async function handle(u: Update, log: (s: string) => void) {
     return;
   }
 
+  // Остальным — тот же ответ, что и на любую незнакомую команду
+  if (cmd === "/stats" && isOwner(msg.from.id)) {
+    const [s, base] = await Promise.all([getStats(), appUrl()]);
+    await sendMessage(
+      chat,
+      `<b>Статистика</b>\nЗаходили сегодня: ${s.visitedToday}, за неделю: ${s.visitedWeek}\nВсего людей: ${s.total}, новых за неделю: ${s.newWeek}`,
+      base ? [[{ text: "Открыть статистику", web_app: { url: `${base.replace(/\/$/, "")}/stats` } }]] : undefined,
+    );
+    return;
+  }
+
   if (cmd.startsWith("/")) await sendMessage(chat, t.unknown);
 }
 
@@ -321,6 +333,14 @@ export async function runBot(alive: () => boolean, log: (s: string) => void) {
   // Русский — по умолчанию, английский — для тех, у кого Telegram на английском
   await tg("setMyCommands", { commands: COMMANDS.ru }).catch(() => {});
   await tg("setMyCommands", { commands: COMMANDS.en, language_code: "en" }).catch(() => {});
+  // /stats в меню команд — только в чате владельца
+  const owner = ownerId();
+  if (owner) {
+    const scope = { type: "chat", chat_id: owner };
+    const stats = { command: "stats", description: "Статистика бота" };
+    await tg("setMyCommands", { commands: [...COMMANDS.ru, stats], scope }).catch(() => {});
+    await tg("setMyCommands", { commands: [...COMMANDS.en, stats], scope, language_code: "en" }).catch(() => {});
+  }
   // Имя, «About» и описание на двух языках — вместо ручной правки в BotFather
   await syncBotProfile()
     .then((changed) => changed.length && log(`бот: обновлено — ${changed.join(", ")}`))
